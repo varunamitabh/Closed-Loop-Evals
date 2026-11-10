@@ -1,0 +1,18 @@
+# Secrets: the API key lives only here and is never committed.
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+
+# Local model-call cache and run outputs. Frozen traces go in traces/ instead.
+.cache/
+runs/
+*.db
+
+.DS_Store

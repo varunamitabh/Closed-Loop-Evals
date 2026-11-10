@@ -1,0 +1,41 @@
+# Every model the project calls is named here and nowhere else.
+# Reasons for each choice are in DECISIONS.md (D-014, D-015, D-016, D-023, D-028).
+
+# The agent under test. Runs on the laptop; carries almost all calls.
+agent:
+  provider: ollama                  # Ollama's native API, not its OpenAI-compatible one
+  base_url: http://localhost:11434
+  model: qwen3.5:4b                 # first candidate; `make smoke` confirms or replaces it
+  temperature: 0.7                  # provisional until calibration (Phase 1.7)
+  num_ctx: 8192                     # context window in tokens
+  think: false                      # thinking mode off: it multiplies time per call
+  keep_alive: 30m
+  cache_dir: .cache/llm             # gitignored
+
+# The judge inside the verifier. Same weights as the agent, no sampling noise.
+judge:
+  provider: ollama
+  base_url: http://localhost:11434
+  model: qwen3.5:4b
+  temperature: 0.0
+  num_ctx: 8192
+  think: false
+  keep_alive: 30m
+  cache_dir: .cache/llm
+
+# Proposer, red-teamer and failure labeller. Under 1,000 calls in total, on a free hosted tier.
+# Every response is cached under traces/ and committed, so a rerun needs no key.
+large:
+  provider: openai                  # any OpenAI-compatible endpoint
+  base_url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b        # unconfirmed; `make check` lists what your key can call
+  api_key_env: GROQ_API_KEY
+  temperature: 0.2
+  max_tokens: 4096
+  timeout_s: 120
+  cache_dir: traces/hosted_cache    # committed
+
+# If your key is for Cerebras instead, replace the three lines above with:
+#   base_url: https://api.cerebras.ai/v1
+#   model: gpt-oss-120b
+#   api_key_env: CEREBRAS_API_KEY
