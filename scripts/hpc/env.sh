@@ -5,7 +5,7 @@
 # Add one line to ~/.bashrc (adjust the path if the repo moves):
 #     source /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals/scripts/hpc/env.sh
 
-export BIG="${BIG:-/orange/amitabh.varun}"
+export BIG="${BIG:-/orange/iruchkin/amitabh.varun}"
 
 # uv: the tool, its Python builds and its download cache
 export UV_INSTALL_DIR="$BIG/uv-bin"

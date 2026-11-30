@@ -10,7 +10,7 @@ Two places on the HPC:
 | What | Where |
 |---|---|
 | The repo, its `.venv/`, `runs/` and `.cache/llm/` | `/blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals` |
-| Model weights, vLLM, uv, Python and every download cache | `/orange/amitabh.varun` |
+| Model weights, vLLM, uv, Python and every download cache | `/orange/iruchkin/amitabh.varun` |
 
 The home folder is full, so nothing large goes there.
 
@@ -22,11 +22,12 @@ The home folder is full, so nothing large goes there.
 cd /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals
 echo 'source /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals/scripts/hpc/env.sh' >> ~/.bashrc
 source ~/.bashrc
-echo "$HF_HOME"    # should print /orange/amitabh.varun/hf
+echo "$HF_HOME"    # should print /orange/iruchkin/amitabh.varun/hf
 ```
 
 `scripts/hpc/env.sh` points uv, Python, Hugging Face, vLLM and every cache at
-`/orange/amitabh.varun`. To use another folder for those, set `BIG` before sourcing it.
+`/orange/iruchkin/amitabh.varun`. To use another folder for those, set `BIG` before
+sourcing it.
 
 **2. Install uv, then the project's dependencies.**
 
@@ -35,7 +36,7 @@ curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh
 make setup
 ```
 
-**3. Install vLLM** into its own environment (`/orange/amitabh.varun/vllm-env`, about 10 GB).
+**3. Install vLLM** into its own environment (`$BIG/vllm-env`, about 10 GB).
 
 ```bash
 bash scripts/hpc/install_vllm.sh
@@ -43,7 +44,7 @@ bash scripts/hpc/install_vllm.sh
 
 The last line it prints should name vLLM 0.34.0 and a CUDA build of PyTorch.
 
-**4. Download the models** (about 80 GB, into `/orange/amitabh.varun/hf`).
+**4. Download the models** (about 80 GB, into `$BIG/hf`).
 
 ```bash
 make pull

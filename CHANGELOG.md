@@ -3,6 +3,18 @@
 What changed in the repo, file by file, and which decision in [DECISIONS.md](DECISIONS.md)
 explains it. Newest first.
 
+## 2026-11-30 Correct the /orange path
+
+The downloads folder is `/orange/iruchkin/amitabh.varun`, not `/orange/amitabh.varun` as the
+two entries below say. Found when `$HF_HOME` printed the wrong path on the HPC. No decision
+entry: a path correction.
+
+| File | Change |
+|---|---|
+| `scripts/hpc/env.sh` | `BIG` defaults to `/orange/iruchkin/amitabh.varun`. |
+| `docs/hpc.md` | The same path in the table and in step 1; steps 3 and 4 now say `$BIG` instead of repeating it. |
+| `CHANGELOG.md` | This entry. |
+
 ## 2026-11-30 Repo on /blue, models on /orange
 
 On the HPC the repo lives at `/blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals`,
