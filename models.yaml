@@ -1,41 +1,59 @@
 # Every model the project calls is named here and nowhere else.
-# Reasons for each choice are in DECISIONS.md (D-014, D-015, D-016, D-023, D-028).
+# Reasons for each choice are in DECISIONS.md (D-016, D-028, D-033 to D-038).
+#
+# All three roles run on the HPC B200 through vLLM, free of cost (D-030, D-033).
+# Addresses come from the environment: scripts/hpc/vllm_up.sh starts the servers on free
+# ports and exports HARNESS_AGENT_URL and HARNESS_LARGE_URL (D-038). The defaults after
+# ":-" are used when those are not set.
 
-# The agent under test. Runs on the laptop; carries almost all calls.
+# The agent under test. Carries almost all calls.
 agent:
-  provider: ollama                  # Ollama's native API, not its OpenAI-compatible one
-  base_url: http://localhost:11434
-  model: qwen3.5:4b                 # first candidate; `make smoke` confirms or replaces it
-  temperature: 0.7                  # provisional until calibration (Phase 1.7)
-  num_ctx: 8192                     # context window in tokens
-  think: false                      # thinking mode off: it multiplies time per call
-  keep_alive: 30m
+  provider: vllm
+  base_url: ${HARNESS_AGENT_URL:-http://127.0.0.1:8000/v1}
+  model: Qwen/Qwen3-8B              # D-034; served name = Hugging Face repo id
+  temperature: 0.7                  # provisional until calibration (Phase 1.7, D-028)
+  num_ctx: 8192                     # context window in tokens (vLLM --max-model-len)
+  extra_body:
+    chat_template_kwargs:
+      enable_thinking: false        # thinking off, as before (D-028)
+    top_p: 0.8                      # Qwen3's recommended non-thinking sampling (D-034)
+    top_k: 20
+  concurrency: 16                   # rollouts sent at once (D-036)
   cache_dir: .cache/llm             # gitignored
 
-# The judge inside the verifier. Same weights as the agent, no sampling noise.
+# The judge inside the verifier. Same weights and server as the agent, no sampling noise.
 judge:
-  provider: ollama
-  base_url: http://localhost:11434
-  model: qwen3.5:4b
+  provider: vllm
+  base_url: ${HARNESS_AGENT_URL:-http://127.0.0.1:8000/v1}
+  model: Qwen/Qwen3-8B
   temperature: 0.0
   num_ctx: 8192
-  think: false
-  keep_alive: 30m
+  extra_body:
+    chat_template_kwargs:
+      enable_thinking: false
+  concurrency: 16
   cache_dir: .cache/llm
 
-# Proposer, red-teamer and failure labeller. Under 1,000 calls in total, on a free hosted tier.
-# Every response is cached under traces/ and committed, so a rerun needs no key.
+# Proposer, red-teamer and failure labeller. Under 1,000 calls in total (D-035).
+# Every response is cached under traces/ and committed, so a rerun needs no GPU.
 large:
-  provider: openai                  # any OpenAI-compatible endpoint
-  base_url: https://api.groq.com/openai/v1
-  model: openai/gpt-oss-120b        # unconfirmed; `make check` lists what your key can call
-  api_key_env: GROQ_API_KEY
+  provider: vllm
+  base_url: ${HARNESS_LARGE_URL:-http://127.0.0.1:8001/v1}
+  model: openai/gpt-oss-120b
   temperature: 0.2
   max_tokens: 4096
-  timeout_s: 120
-  cache_dir: traces/hosted_cache    # committed
+  num_ctx: 32768
+  timeout_s: 600
+  cache_dir: traces/large_cache     # committed
 
-# If your key is for Cerebras instead, replace the three lines above with:
-#   base_url: https://api.cerebras.ai/v1
-#   model: gpt-oss-120b
-#   api_key_env: CEREBRAS_API_KEY
+# Without a GPU, the large role can use a free hosted tier instead (the old D-015 setup).
+# Replace the `large:` block above with:
+#   large:
+#     provider: openai
+#     base_url: https://api.groq.com/openai/v1
+#     model: openai/gpt-oss-120b
+#     api_key_env: GROQ_API_KEY
+#     temperature: 0.2
+#     max_tokens: 4096
+#     timeout_s: 120
+#     cache_dir: traces/large_cache

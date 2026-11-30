@@ -1,7 +1,8 @@
 """`make timing`: how long does one rollout take on this machine? (the Phase 0 timing gate)
 
 Runs scripted 10-call conversations with the real tool schemas and canned tool results,
-with the cache off, then projects hours for each phase on the machine it ran on. The gate:
+with the cache off, then projects hours for each phase on the machine it ran on. Rollouts run
+`concurrency` at a time (D-036), so the projection uses wall-clock time per rollout. The gate:
 Phase 4 should fit in 40 hours. Experiments run on the HPC B200 (D-030), so run this there.
 
 This measures speed only. The conversation is scripted, so nothing here says whether the
@@ -14,6 +15,8 @@ import argparse
 import json
 import platform
 import statistics
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -86,30 +89,44 @@ def one_rollout(cfg, seed: int, calls: int, client: httpx.Client) -> list[dict]:
 
 
 def main() -> int:
+    cfg = load_models()["agent"]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rollouts", type=int, default=3)
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=cfg.concurrency,
+        help="rollouts run at once (default: agent.concurrency in models.yaml)",
+    )
+    parser.add_argument("--rollouts", type=int, default=None, help="default: 2 x concurrency")
     parser.add_argument("--calls", type=int, default=10, help="model calls per rollout")
     args = parser.parse_args()
-    cfg = load_models()["agent"]
+    rollouts = args.rollouts or max(3, 2 * args.concurrency)
 
-    seconds = []
-    all_steps = []
     with httpx.Client(timeout=cfg.timeout_s) as client:
-        for seed in range(args.rollouts):
-            steps = one_rollout(cfg, seed, args.calls, client)
-            # Loading the model into memory happens once, so it is not part of a rollout.
-            total = sum(s["latency_s"] - s["load_s"] for s in steps)
-            seconds.append(total)
-            all_steps.append(steps)
-            last = steps[-1]
-            print(
-                f"rollout {seed}: {total:6.1f}s for {args.calls} calls, "
-                f"final prompt {last['prompt_tokens']} tokens"
+        # One untimed call first, so loading or compiling is not counted in any rollout.
+        one_rollout(cfg, 10_000, 1, client)
+        start = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+            all_steps = list(
+                pool.map(lambda seed: one_rollout(cfg, seed, args.calls, client), range(rollouts))
             )
+        wall = time.perf_counter() - start
 
-    per_rollout = statistics.mean(seconds)
+    seconds = [sum(s["latency_s"] - s["load_s"] for s in steps) for steps in all_steps]
+    for seed, (total, steps) in enumerate(zip(seconds, all_steps, strict=True)):
+        print(
+            f"rollout {seed}: {total:6.1f}s for {args.calls} calls, "
+            f"final prompt {steps[-1]['prompt_tokens']} tokens"
+        )
+
+    latency = statistics.mean(seconds)  # how long one rollout takes from start to end
+    per_rollout = wall / rollouts  # wall-clock cost per rollout at this concurrency
     per_call = statistics.median(s["latency_s"] - s["load_s"] for r in all_steps for s in r)
-    print(f"\n{cfg.model}: {per_rollout:.0f}s per rollout, median {per_call:.1f}s per call\n")
+    print(
+        f"\n{cfg.model}: {rollouts} rollouts, {args.concurrency} at once, {wall:.0f}s wall clock"
+        f"\n  {latency:.1f}s per rollout end to end, {per_rollout:.1f}s of wall clock per rollout,"
+        f" median {per_call:.2f}s per call\n"
+    )
 
     projection = []
     for label, low, high in STAGES:
@@ -123,8 +140,8 @@ def main() -> int:
         verdict = "Phase 4 fits on this machine."
     elif loop_low > GATE_HOURS:
         verdict = (
-            "Phase 4 is past the 40-hour gate on this machine: run concurrent rollouts "
-            "(OLLAMA_NUM_PARALLEL) or shrink the experiment, and record the choice in DECISIONS.md."
+            "Phase 4 is past the 40-hour gate on this machine: raise concurrency or shrink "
+            "the experiment, and record the choice in DECISIONS.md."
         )
     else:
         verdict = (
@@ -142,11 +159,15 @@ def main() -> int:
                 "host": platform.node(),  # which machine these numbers describe
                 "ollama_url": cfg.base_url,
                 "calls_per_rollout": args.calls,
+                "rollouts": rollouts,
+                "concurrency": args.concurrency,
+                "wall_clock_s": wall,
+                "rollout_latency_s": latency,
                 "seconds_per_rollout": per_rollout,
                 "median_seconds_per_call": per_call,
                 "projection": projection,
                 "verdict": verdict,
-                "rollouts": all_steps,
+                "steps": all_steps,
             },
             indent=2,
         )

@@ -3,6 +3,54 @@
 What changed in the repo, file by file, and which decision in [DECISIONS.md](DECISIONS.md)
 explains it. Newest first.
 
+## 2026-11-30 vLLM on the B200, Qwen3-8B, gpt-oss-120b locally, parallel rollouts
+
+Varun chose: vLLM (because it is free), Qwen3-8B as the agent, the large model on the B200,
+and parallel rollouts with batch-invariant mode. Install location: `/orange/amitabh.varun`.
+Decisions: D-033 to D-038 (new); D-014, D-015, D-023 and D-031 marked superseded; D-030's
+status notes that its Ollama details are superseded.
+
+| File | Change |
+|---|---|
+| `models.yaml` | All roles `provider: vllm`. Agent and judge `Qwen/Qwen3-8B`, thinking off, agent top_p 0.8 and top_k 20, `concurrency: 16`. Large `openai/gpt-oss-120b`, cache `traces/large_cache`. Addresses are `${HARNESS_AGENT_URL:-...}` and `${HARNESS_LARGE_URL:-...}`. Groq kept as a commented-out fallback. (D-034, D-035, D-036, D-038) |
+| `src/harness/config.py` | New provider `vllm`; new fields `extra_body` and `concurrency`; `${NAME:-default}` substitution in `base_url`. Removes `HARNESS_OLLAMA_URL` and `ollama_url_override()`. (D-033, D-038) |
+| `src/harness/agent/llm.py` | `vllm` uses the OpenAI-compatible path with no key; `extra_body` is sent and is part of the cache key; the revision is the Hugging Face commit read from the server (`vllm_revision`, `local_revision`, `pinned_revision`); the call log is written under a lock for parallel threads. The Ollama error text goes back to its original wording. (D-033, D-036, D-037) |
+| `scripts/check_setup.py` | Rewritten to check each role's server: vLLM or Ollama by revision and pin, or a hosted endpoint by key. |
+| `scripts/pin_model.py` | Pins vLLM models by commit, as `revision` entries. (D-037) |
+| `scripts/time_rollout.py` | Runs rollouts `concurrency` at a time after one untimed warm-up call; projects wall-clock hours; `timing.json` adds `rollouts`, `concurrency`, `wall_clock_s`, `rollout_latency_s`, and renames the per-step list to `steps`. (D-036) |
+| `scripts/check_determinism.py` | New. `make determinism`: replies must be identical alone and in parallel, at the agent's temperature and at 0. (D-036) |
+| `scripts/hpc/env.sh` | New. Points uv, Python, Hugging Face, vLLM and all caches at `/orange/amitabh.varun`. |
+| `scripts/hpc/install_vllm.sh` | New. Installs vLLM 0.34.0 into its own environment. (D-033) |
+| `scripts/hpc/download_models.sh` | New. `make pull`: downloads each vLLM model, at its pinned commit if there is one. (D-037) |
+| `scripts/hpc/vllm_up.sh` | New, sourced. Starts the agent server (batch-invariant, 30% of GPU memory) and optionally the large server (55%) on free ports; exports the addresses; `vllm_down` stops them. (D-033, D-035, D-036, D-038) |
+| `scripts/hpc/install_ollama.sh`, `scripts/hpc/ollama_up.sh` | Removed. (D-033) |
+| `traces/hosted_cache/` | Renamed to `traces/large_cache/`. (D-035) |
+| `Makefile` | `pull` runs `download_models.sh`; new `determinism` target; help texts updated. |
+| `.env.example` | Keys are now optional fallbacks; adds `HARNESS_AGENT_URL` and `HARNESS_LARGE_URL`; removes `HARNESS_OLLAMA_URL`. |
+| `tests/test_config.py` | Rewritten for `${...}` addresses and the new fields (6 tests). |
+| `tests/test_llm.py` | 5 new tests for the vLLM path: no key, extra fields, commit revision, pin mismatch, wrong model served. |
+| `docs/hpc.md` | Rewritten for vLLM under `/orange/amitabh.varun`. |
+| `README.md` | "Get started", the command table and the layout describe vLLM. |
+| `DECISIONS.md` | Adds D-033 to D-038 and their index rows; marks D-014, D-015, D-023 and D-031 superseded and notes it on D-030. No other old text changed. |
+
+Checked on the laptop: 39 unit tests pass and lint is clean. `make check`, `make pin`,
+`make determinism` and `make timing` ran end to end against a stand-in server that mimics
+vLLM's API. `vllm_up.sh` needs a CUDA GPU, so it has only been syntax-checked. Nothing has
+run on the B200 yet.
+
+## 2026-11-30 HPC home folder is full
+
+`install_ollama.sh` failed on the HPC with "No space left on device" in the home folder.
+No decision entry: this changes where files are stored, not what the experiment does.
+
+| File | Change |
+|---|---|
+| `docs/hpc.md` | New step 0: set `OLLAMA_PREFIX`, `OLLAMA_MODELS`, `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR` and `UV_INSTALL_DIR` to a large-quota folder, and keep the repo there too. New troubleshooting row for the error. |
+| `CHANGELOG.md` | This entry. |
+
+No code changed: `install_ollama.sh` already read `OLLAMA_PREFIX`, and `ollama_up.sh`
+already read `OLLAMA_MODELS`.
+
 ## 2026-11-30 Run experiments on the HPC B200
 
 Decisions: D-030 (new), D-031 (new), D-032 (new); D-013 and D-017 marked superseded.

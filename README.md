@@ -15,21 +15,22 @@ Every design choice, with its reasoning, is in [DECISIONS.md](DECISIONS.md).
 
 ## Get started
 
-You need [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) and a free API key
-from the provider named under `large:` in `models.yaml`.
+Experiments run on one NVIDIA GPU with enough memory for both models (an 80 GB-plus card;
+this project uses a B200). [vLLM](https://docs.vllm.ai) serves open models from Hugging
+Face: Qwen3-8B as the agent and gpt-oss-120b as the large model. Nothing costs money and no
+API key is needed. The full setup, including installing vLLM, is in
+[docs/hpc.md](docs/hpc.md). In short, with [uv](https://docs.astral.sh/uv/) installed:
 
 ```bash
-make setup                  # install dependencies into .venv
-cp .env.example .env        # then put your API key in .env (it is gitignored)
-make pull                   # download the agent model, about 3 GB
-make check                  # confirm Ollama, the model and the key all work
-make smoke                  # 20 tool-call prompts; the gate is 18 valid calls
-make timing                 # time scripted rollouts and project hours per phase
-make pin                    # record the model's digest once smoke has passed
+make setup                        # install dependencies into .venv
+make pull                         # download both models, about 80 GB
+source scripts/hpc/vllm_up.sh     # start the model servers on the GPU
+make check                        # each server answers with the right model
+make smoke                        # 20 tool-call prompts; the gate is 18 valid calls
+make determinism                  # replies identical alone and in parallel
+make timing                       # time parallel rollouts and project hours per phase
+make pin                          # record each model's exact commit once the gates pass
 ```
-
-Experiments run on an HPC node with an NVIDIA B200, not on the laptop. The steps for that
-node are in [docs/hpc.md](docs/hpc.md).
 
 `make check` tells you what is missing and how to fix it. If `make smoke` fails its gate,
 change `agent.model` and `judge.model` in `models.yaml` and run it again.
@@ -40,11 +41,12 @@ change `agent.model` and `judge.model` in `models.yaml` and run it again.
 |---|---|---|
 | `make help` | List the commands | |
 | `make setup` | Install dependencies | 0 |
-| `make pull` | Download the agent model named in `models.yaml` | 0 |
-| `make check` | Check Ollama, the agent model, the pin and the hosted key | 0 |
+| `make pull` | Download the models named in `models.yaml` from Hugging Face | 0 |
+| `make check` | Check each model server, the served commits and the pins | 0 |
 | `make smoke` | Tool-call smoke test for the agent model | 0 |
-| `make timing` | Seconds per rollout and projected laptop hours | 0 |
-| `make pin` | Write the model digest to `models.lock.json` | 0 |
+| `make determinism` | Same replies alone and in a parallel batch; gate for parallel rollouts | 0 |
+| `make timing` | Time parallel rollouts and project hours per phase | 0 |
+| `make pin` | Write each model's exact commit to `models.lock.json` | 0 |
 | `make world` | Build the seeded world, print its hash, check 100 seeds | 1 |
 | `make test` | Unit tests | all |
 | `make lint`, `make fmt` | Style check, auto-format | all |
@@ -69,14 +71,15 @@ src/harness/
   redteam/             exploit policies and the exploit catalogue    (Phase 2)
   loop/                mining, attribution, proposer, gate           (Phases 3-4)
   analysis/            statistics and figures                        (Phase 5)
-scripts/               check_setup, pin_model, smoke_toolcalls, time_rollout
-  hpc/                 install_ollama.sh, ollama_up.sh: run Ollama on the HPC GPU node
+scripts/               check_setup, pin_model, smoke_toolcalls, check_determinism,
+                       time_rollout
+  hpc/                 env.sh, install_vllm.sh, download_models.sh, vllm_up.sh
 docs/hpc.md            how to run on the HPC B200
 skills/                markdown the agent reads; the only thing the loop may edit
 tests/                 unit tests, including the oracle import-isolation test
-traces/                frozen traces and the committed cache of hosted-model responses
+traces/                frozen traces and the committed cache of large-model responses
 models.yaml            every model the project calls
-models.lock.json       pinned model digests (written by `make pin`)
+models.lock.json       pinned model commits (written by `make pin`)
 DECISIONS.md           the decision log
 CHANGELOG.md           what changed in which files, linked to the decisions
 ```

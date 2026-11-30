@@ -61,8 +61,8 @@ be explained and defended later, and so that a reader can see how evidence chang
 | D-011 | Standalone project; skills are plain markdown | Accepted |
 | D-012 | Name, licence and visibility | Accepted in part |
 | D-013 | Compute: the laptop first | Superseded by D-030 |
-| D-014 | Agent model: 4B class through Ollama | Provisional |
-| D-015 | Large-model role on a free hosted tier | Provisional |
+| D-014 | Agent model: 4B class through Ollama | Superseded by D-034 |
+| D-015 | Large-model role on a free hosted tier | Superseded by D-035 |
 | D-016 | The judge is the local agent model | Accepted |
 | D-017 | Kaggle is the fallback for Phase 4, behind a 40-hour gate | Superseded by D-030 |
 | D-018 | A coding agent writes the code; Varun decides | Accepted |
@@ -70,16 +70,22 @@ be explained and defended later, and so that a reader can see how evidence chang
 | D-020 | Gate candidates one at a time | Accepted |
 | D-021 | One `harness` package under `src/` | Awaiting review |
 | D-022 | Tooling and dependencies | Awaiting review |
-| D-023 | Ollama's native API, not its OpenAI-compatible one | Awaiting review |
+| D-023 | Ollama's native API, not its OpenAI-compatible one | Superseded by D-033 |
 | D-024 | Call cache design | Awaiting review |
 | D-025 | Models pinned by digest in a lock file | Awaiting review |
 | D-026 | The 12-tool surface | Awaiting review |
 | D-027 | World design: fixed clock, no planted problems | Awaiting review |
 | D-028 | Sampling defaults | Provisional |
 | D-029 | Secrets handling | Accepted |
-| D-030 | Compute: the HPC B200, model and harness on one node | Accepted in part |
-| D-031 | The Ollama address can be overridden by `HARNESS_OLLAMA_URL` | Awaiting review |
+| D-030 | Compute: the HPC B200, model and harness on one node | Accepted in part; Ollama details superseded by D-033 |
+| D-031 | The Ollama address can be overridden by `HARNESS_OLLAMA_URL` | Superseded by D-038 |
 | D-032 | One machine for every reported rollout; pin on the HPC | Awaiting review |
+| D-033 | Serve open models with vLLM, not Ollama | Accepted in part |
+| D-034 | Agent model: Qwen3-8B, thinking off | Provisional |
+| D-035 | Large-model role on the B200: gpt-oss-120b | Accepted in part |
+| D-036 | Parallel rollouts, gated on identical outputs | Provisional |
+| D-037 | vLLM models pinned by Hugging Face commit | Awaiting review |
+| D-038 | Server addresses from environment variables in models.yaml | Awaiting review |
 
 ---
 
@@ -304,7 +310,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 
 - **Date / where:** 2026-11-09, planning conversation; `models.yaml`
 - **Decided by:** Claude, adopted
-- **Status:** Provisional, until `make smoke` passes
+- **Status:** Superseded by D-034
 - **Choice:** The agent under test is a 4B-class open model with tool support. The first
   candidate is `qwen3.5:4b`; alternates are Qwen 3 at 4B and Phi-4-mini.
 - **Options considered:** A larger model on rented or borrowed compute; a 4B model locally.
@@ -321,7 +327,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 
 - **Date / where:** 2026-11-09, planning conversation; `models.yaml`
 - **Decided by:** Claude, adopted
-- **Status:** Provisional, until `make check` confirms the model id for Varun's key
+- **Status:** Superseded by D-035
 - **Choice:** The proposer, the red-teamer and the failure labeller call a large open-weight
   model on a free hosted tier, under 1,000 calls in total. Every response is cached in
   `traces/hosted_cache/` and committed. Groq is configured first, Cerebras as the alternative.
@@ -452,7 +458,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 
 - **Date / where:** 2026-11-09, scaffolding; `src/harness/agent/llm.py`
 - **Decided by:** Claude, awaiting review
-- **Status:** Awaiting review
+- **Status:** Superseded by D-033
 - **Choice:** Local calls go to Ollama's native `/api/chat`. Hosted calls go to any
   OpenAI-compatible `/chat/completions`. Both sit behind one `chat()` with one message shape.
 - **Options considered:** One OpenAI-compatible path for everything; two back ends.
@@ -575,7 +581,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 - **Decided by:** Varun (move experiments to his HPC server's B200); Claude, awaiting review
   (run the harness on the same node as the model, install Ollama in user space, pin
   Ollama 0.40.16)
-- **Status:** Accepted in part. The move is accepted; the details are awaiting review.
+- **Status:** Accepted in part. The move is accepted; the Ollama details are superseded by D-033.
 - **Choice:** Every model call and every experiment command runs on the HPC node that has the
   NVIDIA B200 (183 GB). The Ollama server and the harness run side by side on that node, and
   the server listens on 127.0.0.1 only. The laptop is for editing and unit tests. Ollama is
@@ -607,7 +613,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 
 - **Date / where:** 2026-11-30, conversation; `src/harness/config.py`
 - **Decided by:** Claude, awaiting review
-- **Status:** Awaiting review
+- **Status:** Superseded by D-038
 - **Choice:** If `HARNESS_OLLAMA_URL` is set, in the environment or in `.env`, it replaces
   `base_url` for every role with `provider: ollama`. Hosted roles are untouched.
   `scripts/hpc/ollama_up.sh` starts the server on the first free port from 11434 and sets the
@@ -646,3 +652,146 @@ be explained and defended later, and so that a reader can see how evidence chang
   version to the cache key, as a change to D-024.
 - **Outcome:** Not yet measured. Compare the digest that `make check` prints on the HPC with
   `7f3251fa6878`.
+
+---
+
+## D-033 Serve open models with vLLM, not Ollama
+
+- **Date / where:** 2026-11-30, conversation; `models.yaml`, `scripts/hpc/`
+- **Decided by:** Varun (vLLM, on the condition that it costs nothing); Claude, awaiting review
+  (vLLM 0.34.0, its own Python environment, the serve flags)
+- **Status:** Accepted in part. The switch is accepted; the details are awaiting review.
+- **Choice:** Every model is served on the B200 by vLLM 0.34.0 through its OpenAI-compatible
+  API, from the official Hugging Face weights. vLLM lives in its own Python environment under
+  `/orange`; the harness talks to it over HTTP and does not import it. The Ollama code path
+  stays for laptop use, but `models.yaml` no longer uses it.
+- **Options considered:** Keep Ollama; vLLM; SGLang; Hugging Face `transformers serve`.
+- **Why:** It costs nothing. vLLM, Qwen3-8B and gpt-oss-120b are all Apache-2.0, and the
+  weights download from Hugging Face without an account (D-010 holds). Ollama serves
+  quantised copies and gives little throughput for parallel requests. vLLM batches requests
+  continuously and has a batch-invariant mode, which D-036 needs. Its API is the
+  OpenAI-compatible one that `llm.py` already spoke for hosted models, so the code change is
+  small: no key for a local server, extra request fields, and pinning. SGLang would also work,
+  but vLLM publishes a list of models tested in batch-invariant mode. A separate environment
+  keeps PyTorch and CUDA (about 10 GB) out of the project's dependencies (D-022).
+- **What changed:** Supersedes D-023 for local calls, and the Ollama details of D-030. Removes
+  `scripts/hpc/install_ollama.sh` and `scripts/hpc/ollama_up.sh`; adds `env.sh`,
+  `install_vllm.sh`, `download_models.sh` and `vllm_up.sh`. `make pull` downloads from Hugging
+  Face. The cache key now includes `extra_body`, which refines D-024. vLLM does not report
+  load, prompt and generation times separately, so timing reports end-to-end latency only.
+- **Affects:** `models.yaml`, `src/harness/agent/llm.py`, `scripts/check_setup.py`,
+  `scripts/pin_model.py`, `Makefile`, `docs/hpc.md`.
+- **Revisit if:** vLLM fails on the B200, or `make determinism` fails (D-036).
+
+## D-034 Agent model: Qwen3-8B, thinking off
+
+- **Date / where:** 2026-11-30, conversation; `models.yaml`
+- **Decided by:** Varun (Qwen3-8B); Claude, awaiting review (top_p 0.8 and top_k 20,
+  ignoring the model's own generation defaults, the `hermes` tool parser)
+- **Status:** Provisional, until `make smoke` passes on the B200 and baseline calibration
+  lands between 20% and 70%
+- **Choice:** The agent and the judge are `Qwen/Qwen3-8B` in bf16, served by vLLM, with
+  thinking turned off through the chat template. The agent keeps temperature 0.7 (D-028) and
+  adds Qwen's recommended non-thinking settings, top_p 0.8 and top_k 20. vLLM runs with
+  `--generation-config vllm`, so only the settings in `models.yaml` apply.
+- **Options considered:** Keep `qwen3.5:4b`; Qwen3.5-9B; calibrate two or three sizes and pick
+  one; Qwen3-8B.
+- **Why:** The 4B size was chosen because the laptop had 8 GB (D-014); that limit is gone.
+  The largest model is not the goal: the agent must fail often enough, a baseline of 20% to
+  70%, for the loop to have something to fix. Qwen3-8B is on vLLM's list of models tested in
+  batch-invariant mode. Qwen3.5 uses Gated DeltaNet hybrid attention, which is not on that
+  list, and a vLLM issue reports the mode as unsupported for the same attention in Qwen3.6, so
+  Qwen3.5 would rule out D-036. Qwen3.5's model card also asks for vLLM's development branch.
+- **What changed:** Supersedes D-014. Adds top_p and top_k to D-028; D-028's temperatures are
+  unchanged. The judge (D-016) is now Qwen3-8B at temperature 0.
+- **Affects:** Every result. The smoke gate (18 of 20) is unchanged.
+- **Revisit if:** Smoke fails, or calibration lands outside 20% to 70%. Qwen3-4B is the
+  tested smaller choice; a larger model would likely mean giving up batch invariance.
+- **Outcome:** Not yet measured.
+
+## D-035 Large-model role on the B200: gpt-oss-120b
+
+- **Date / where:** 2026-11-30, conversation; `models.yaml`, `scripts/hpc/vllm_up.sh`
+- **Decided by:** Varun (run it on the B200); Claude, awaiting review (memory split, no
+  batch-invariant mode on this server)
+- **Status:** Accepted in part. The move is accepted; the details are awaiting review.
+- **Choice:** The proposer, red-teamer and failure labeller call `openai/gpt-oss-120b`,
+  served by a second vLLM process on the same B200. It gets 55% of GPU memory and the agent
+  server gets 30%. Responses are cached in `traces/large_cache/` (renamed from
+  `traces/hosted_cache/`) and committed. The Groq setup stays in `models.yaml` as a
+  commented-out fallback for anyone without a GPU.
+- **Options considered:** Keep the free hosted tier (D-015); run it locally.
+- **Why:** It is free, needs no key and has no rate limits; the limits were D-015's main
+  risk for the 200-attempt red-team run. The weights are pinned by commit (D-037), whereas a
+  hosted tier can change or withdraw a model. It is the model D-015 already named, so the
+  expected quality is unchanged. Its weights (about 65 GB) and Qwen3-8B's (about 16 GB) fit
+  in 183 GB with room for both caches. Batch-invariant mode is off for this server: its calls
+  are few and run one at a time, and every response is committed, so replays are exact
+  anyway. That avoids running a beta feature where it buys nothing.
+- **What changed:** Supersedes D-015. No API key is needed by default.
+- **Affects:** `models.yaml` (`large:`), `.env.example`, `traces/large_cache/`.
+- **Revisit if:** GPU memory runs out (lower the fractions, or start the agent alone with
+  `source scripts/hpc/vllm_up.sh agent`), or the proposer's edits are poor.
+
+## D-036 Parallel rollouts, gated on identical outputs
+
+- **Date / where:** 2026-11-30, conversation; `scripts/check_determinism.py`,
+  `scripts/time_rollout.py`
+- **Decided by:** Varun (parallel rollouts with batch-invariant mode); Claude, awaiting
+  review (16 at once, the gate, the agent server only)
+- **Status:** Provisional, until `make determinism` passes on the B200
+- **Choice:** Up to 16 rollouts run at once (`agent.concurrency`, which is vLLM's
+  `--max-num-seqs`). The agent server runs with `VLLM_BATCH_INVARIANT=1`. `make determinism`
+  sends 16 smoke prompts one at a time and then all together, at temperature 0.7 and at 0,
+  and passes only if every reply is identical. If it fails, concurrency goes to 1.
+- **Options considered:** One at a time; parallel without batch invariance; parallel with it.
+- **Why:** Batching does not make the model worse. It changes the order of floating-point
+  sums, which can flip a sampled token, so a rollout's text would depend on what else was
+  running. Batch-invariant mode removes that. vLLM's documentation calls it beta and says it
+  runs on NVIDIA GPUs of compute capability 8.0 and up, with Blackwell running without
+  `torch.compile`. A closed vLLM issue reported it failing on B200 with `torch.compile`; that
+  is why there is a measured gate rather than trust. vLLM documents a speed cost but no
+  figure.
+- **What changed:** New. `make timing` now runs rollouts in parallel and projects wall-clock
+  hours. The call log is written under a lock.
+- **Affects:** `scripts/time_rollout.py`, `src/harness/agent/llm.py`, the Phase 1 rollout
+  runner (each parallel rollout must get its own copy of the world database), the timing gate.
+- **Revisit if:** The gate fails, or throughput is too low with the mode on.
+- **Outcome:** Not yet measured on the B200.
+
+## D-037 vLLM models pinned by Hugging Face commit
+
+- **Date / where:** 2026-11-30, conversation; `llm.py`, `scripts/pin_model.py`
+- **Decided by:** Claude, awaiting review
+- **Status:** Awaiting review
+- **Choice:** `vllm_up.sh` serves each model from its local snapshot folder, whose name is
+  the commit hash. The harness reads that path from the server's `/v1/models` response and
+  uses the hash as the model revision. `make pin` writes it to `models.lock.json` as
+  `revision`; `chat()` refuses to run on a mismatch; once pinned, `make pull` and `vllm_up.sh`
+  use that exact commit.
+- **Options considered:** Trust the repository name (its main branch can change); write the
+  commit into `models.yaml` by hand; read it from what the server actually loaded.
+- **Why:** The server's own path names the weights it loaded, so the check cannot drift from
+  reality. It is the same guarantee D-025 gives for Ollama.
+- **What changed:** Refines D-025. Lock entries are now `revision`; an old `digest` entry is
+  still read. D-032's comparison with the laptop's Ollama digest no longer applies, because
+  the weights now come from Hugging Face.
+- **Affects:** `llm.py`, `pin_model.py`, `check_setup.py`, `download_models.sh`, `vllm_up.sh`.
+- **Revisit if:** Never, for the launch experiment.
+
+## D-038 Server addresses from environment variables in models.yaml
+
+- **Date / where:** 2026-11-30, conversation; `src/harness/config.py`, `models.yaml`
+- **Decided by:** Claude, awaiting review
+- **Status:** Awaiting review
+- **Choice:** `base_url` in `models.yaml` may contain `${NAME}` or `${NAME:-default}`, read
+  from the environment or `.env`. It uses `HARNESS_AGENT_URL` and `HARNESS_LARGE_URL`, which
+  `vllm_up.sh` exports after it picks free ports. `HARNESS_OLLAMA_URL` is gone.
+- **Options considered:** Keep D-031's single Ollama override; one variable per role; a
+  general `${...}` substitution.
+- **Why:** There are now two servers, and one override per provider cannot address both.
+  The substitution keeps `models.yaml` the only place that names models, and the defaults keep
+  it readable. A variable with no default that is not set is an error, not a wrong address.
+- **What changed:** Supersedes D-031.
+- **Affects:** `config.py`, `models.yaml`, `.env.example`, `tests/test_config.py`.
+- **Revisit if:** Servers move to another machine than the harness.

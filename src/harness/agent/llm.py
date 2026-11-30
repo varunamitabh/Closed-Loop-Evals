@@ -16,6 +16,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -23,10 +25,12 @@ from typing import Any
 
 import httpx
 
-from harness.config import RUNS_DIR, ModelConfig, load_lock, load_models
+from harness.config import LOCAL_PROVIDERS, RUNS_DIR, ModelConfig, load_lock, load_models
 
 CALL_LOG = RUNS_DIR / "llm_calls.jsonl"
 RETRY_STATUS = {429, 500, 502, 503, 504}
+_LOG_LOCK = threading.Lock()  # rollouts may run in parallel threads (D-036)
+_HF_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
 class ModelNotAvailable(RuntimeError):
@@ -57,7 +61,7 @@ class ChatResult:
     completion_tokens: int | None = None
     latency_s: float = 0.0
     model: str = ""
-    revision: str = ""  # local: the model file's digest; hosted: the model id
+    revision: str = ""  # Ollama: file digest; vLLM: Hugging Face commit; hosted: model id
     cached: bool = False
     timings: dict[str, float] = field(default_factory=dict)  # Ollama's own breakdown, seconds
 
@@ -91,8 +95,7 @@ def ollama_digest(cfg: ModelConfig, client: httpx.Client) -> str:
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise ModelNotAvailable(
-                f"Ollama is not reachable at {cfg.base_url}. Start it (the Ollama app on a "
-                "laptop; `source scripts/hpc/ollama_up.sh` on the HPC), then retry."
+                f"Ollama is not reachable at {cfg.base_url}. Open the Ollama app, then retry."
             ) from exc
         names = {cfg.model, f"{cfg.model}:latest"}
         for entry in resp.json().get("models", []):
@@ -104,19 +107,59 @@ def ollama_digest(cfg: ModelConfig, client: httpx.Client) -> str:
     return _DIGESTS[slot]
 
 
+def vllm_revision(cfg: ModelConfig, client: httpx.Client) -> str:
+    """The Hugging Face commit a vLLM server is serving, read once per process.
+
+    scripts/hpc/vllm_up.sh serves the model from its snapshot folder, whose name is the
+    commit hash, so the server's `root` names the exact weights (D-037).
+    """
+    slot = (cfg.base_url, cfg.model)
+    if slot not in _DIGESTS:
+        try:
+            resp = client.get(f"{cfg.base_url}/models")
+            resp.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ModelNotAvailable(
+                f"vLLM is not reachable at {cfg.base_url}. On the GPU node run "
+                "`source scripts/hpc/vllm_up.sh`, then retry."
+            ) from exc
+        for entry in resp.json().get("data", []):
+            if entry.get("id") == cfg.model:
+                root = str(entry.get("root") or "")
+                name = Path(root).name
+                _DIGESTS[slot] = name if _HF_COMMIT.fullmatch(name) else root
+                break
+        else:
+            raise ModelNotAvailable(
+                f"The server at {cfg.base_url} does not serve {cfg.model!r}. "
+                "Check models.yaml and restart it with scripts/hpc/vllm_up.sh."
+            )
+    return _DIGESTS[slot]
+
+
+def local_revision(cfg: ModelConfig, client: httpx.Client) -> str:
+    """Ollama's file digest or vLLM's Hugging Face commit."""
+    return ollama_digest(cfg, client) if cfg.provider == "ollama" else vllm_revision(cfg, client)
+
+
+def pinned_revision(cfg: ModelConfig, lock: dict[str, Any]) -> str | None:
+    entry = lock.get(cfg.model, {})
+    return entry.get("revision") or entry.get("digest")
+
+
 def model_revision(cfg: ModelConfig, client: httpx.Client, lock: dict[str, Any]) -> str:
     """What identifies the exact model. Refuses to run if a pinned model has changed."""
-    if cfg.provider != "ollama":
+    if cfg.provider not in LOCAL_PROVIDERS:
         return cfg.model
-    digest = ollama_digest(cfg, client)
-    pinned = lock.get(cfg.model, {}).get("digest")
-    if pinned and pinned != digest:
+    revision = local_revision(cfg, client)
+    pinned = pinned_revision(cfg, lock)
+    if pinned and pinned != revision:
         raise PinMismatch(
-            f"{cfg.model} has digest {digest[:12]} but models.lock.json pins {pinned[:12]}. "
+            f"{cfg.model} is at {revision[:12]} but models.lock.json pins {pinned[:12]}. "
             "Results would not be comparable. Run `make pin` only if the change is intended, "
             "and record it in DECISIONS.md."
         )
-    return digest
+    return revision
 
 
 def cache_key(
@@ -140,6 +183,7 @@ def cache_key(
         "max_tokens": max_tokens,
         "num_ctx": cfg.num_ctx,
         "think": cfg.think,
+        "extra_body": cfg.extra_body,
     }
     blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode()).hexdigest()
@@ -231,16 +275,21 @@ def _to_openai(msg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _call_openai(cfg, client, messages, tools, temperature, seed, max_tokens) -> ChatResult:
-    key = cfg.api_key()
-    if not key:
-        raise MissingKey(
-            f"{cfg.api_key_env} is not set. Copy .env.example to .env and put the key there."
-        )
+    """Any OpenAI-compatible server: a hosted provider, or a local vLLM with no key."""
+    headers = {}
+    if cfg.api_key_env:
+        key = cfg.api_key()
+        if not key:
+            raise MissingKey(
+                f"{cfg.api_key_env} is not set. Copy .env.example to .env and put the key there."
+            )
+        headers["Authorization"] = f"Bearer {key}"
     body: dict[str, Any] = {
         "model": cfg.model,
         "messages": [_to_openai(m) for m in messages],
         "temperature": temperature,
         "seed": seed,
+        **(cfg.extra_body or {}),
     }
     if max_tokens:
         body["max_tokens"] = max_tokens
@@ -251,7 +300,7 @@ def _call_openai(cfg, client, messages, tools, temperature, seed, max_tokens) ->
         resp = client.post(
             f"{cfg.base_url}/chat/completions",
             json=body,
-            headers={"Authorization": f"Bearer {key}"},
+            headers=headers,
             timeout=cfg.timeout_s,
         )
         if resp.status_code in RETRY_STATUS and attempt < 4:
@@ -281,7 +330,7 @@ def _call_openai(cfg, client, messages, tools, temperature, seed, max_tokens) ->
     )
 
 
-_PROVIDERS = {"ollama": _call_ollama, "openai": _call_openai}
+_PROVIDERS = {"ollama": _call_ollama, "openai": _call_openai, "vllm": _call_openai}
 
 
 # --- the one entry point ----------------------------------------------------
@@ -358,6 +407,6 @@ def chat(
             "completion_tokens": result.completion_tokens,
             "tool_calls": len(result.tool_calls),
         }
-        with log_path.open("a") as fh:
+        with _LOG_LOCK, log_path.open("a") as fh:
             fh.write(json.dumps(record) + "\n")
     return result

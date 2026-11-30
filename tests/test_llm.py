@@ -199,3 +199,75 @@ def test_hosted_call_without_a_key_explains_the_fix(tmp_path, monkeypatch):
     monkeypatch.delenv("HARNESS_TEST_ONLY_KEY", raising=False)
     with pytest.raises(MissingKey, match=".env"):
         run(hosted_cfg(tmp_path), hosted_client([], "{}"), tmp_path)
+
+
+# --- local vLLM server (OpenAI-compatible, no key) ----------------------------
+
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+
+def vllm_cfg(tmp_path) -> ModelConfig:
+    return ModelConfig(
+        role="agent",
+        provider="vllm",
+        base_url="http://vllm.test/v1",
+        model="Org/Model-8B",
+        temperature=0.7,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}, "top_k": 20},
+        cache_dir=str(tmp_path / "cache"),
+    )
+
+
+def vllm_client(seen: list, served: str = "Org/Model-8B", commit: str = COMMIT) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/models":
+            root = f"/orange/hf/hub/models--Org--Model-8B/snapshots/{commit}"
+            return httpx.Response(200, json={"data": [{"id": served, "root": root}]})
+        seen.append(request)
+        call = {
+            "id": "call_1",
+            "function": {"name": "get_order", "arguments": '{"order_id": "O-1"}'},
+        }
+        reply = {
+            "model": served,
+            "choices": [{"message": {"content": "", "tool_calls": [call]}}],
+            "usage": {"prompt_tokens": 30, "completion_tokens": 8},
+        }
+        return httpx.Response(200, json=reply)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_vllm_call_needs_no_key_and_sends_extra_fields(tmp_path):
+    seen: list = []
+    result = run(vllm_cfg(tmp_path), vllm_client(seen), tmp_path, seed=4)
+    assert "authorization" not in seen[0].headers
+    body = json.loads(seen[0].content)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert body["top_k"] == 20 and body["seed"] == 4 and body["temperature"] == 0.7
+    assert result.tool_calls[0].arguments == {"order_id": "O-1"}
+
+
+def test_vllm_revision_is_the_served_commit(tmp_path):
+    result = run(vllm_cfg(tmp_path), vllm_client([]), tmp_path)
+    assert result.revision == COMMIT
+
+
+def test_vllm_changed_commit_is_refused(tmp_path):
+    cfg, client = vllm_cfg(tmp_path), vllm_client([], commit="f" * 40)
+    with pytest.raises(PinMismatch):
+        run(cfg, client, tmp_path, lock={"Org/Model-8B": {"revision": COMMIT}})
+
+
+def test_vllm_serving_another_model_is_reported(tmp_path):
+    with pytest.raises(ModelNotAvailable, match="does not serve"):
+        run(vllm_cfg(tmp_path), vllm_client([], served="Other/Model"), tmp_path)
+
+
+def test_extra_fields_are_part_of_the_cache_key(tmp_path):
+    seen: list = []
+    client = vllm_client(seen)
+    run(vllm_cfg(tmp_path), client, tmp_path)
+    other = ModelConfig(**{**vllm_cfg(tmp_path).__dict__, "extra_body": {"top_k": 5}})
+    run(other, client, tmp_path)
+    assert len(seen) == 2

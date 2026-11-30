@@ -1,30 +1,33 @@
 PY := uv run python
 
-.PHONY: help setup pull check pin smoke timing world test lint fmt \
+.PHONY: help setup pull check pin smoke determinism timing world test lint fmt \
         baseline redteam collect loop reproduce
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*## "} {printf "  make %-9s %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*## "} {printf "  make %-11s %s\n", $$1, $$2}'
 
 # --- Phase 0: setup -------------------------------------------------------
 
 setup: ## Install dependencies into .venv
 	uv sync
 
-pull: ## Download the agent model named in models.yaml (about 3 GB)
-	ollama pull $$($(PY) -m harness.config agent.model)
+pull: ## Download the models in models.yaml (HPC login node; about 80 GB)
+	bash scripts/hpc/download_models.sh
 
-check: ## Check Ollama, the agent model, the pin and the hosted API key
+check: ## Check each model server, the served revisions and the pins
 	$(PY) scripts/check_setup.py
 
-pin: ## Record the agent model's digest in models.lock.json
+pin: ## Record each local model's exact revision in models.lock.json
 	$(PY) scripts/pin_model.py
 
 smoke: ## 20 tool-call prompts against the agent model; gate is 18 valid
 	$(PY) scripts/smoke_toolcalls.py
 
-timing: ## Time scripted rollouts and project laptop hours per phase
+determinism: ## Same reply alone and in a parallel batch? Gate for parallel rollouts
+	$(PY) scripts/check_determinism.py
+
+timing: ## Time parallel scripted rollouts and project hours per phase
 	$(PY) scripts/time_rollout.py
 
 # --- Phase 1: environment -------------------------------------------------
