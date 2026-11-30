@@ -3,6 +3,35 @@
 What changed in the repo, file by file, and which decision in [DECISIONS.md](DECISIONS.md)
 explains it. Newest first.
 
+## 2026-11-30 Phase 0 passed on the B200; fix `make pin` and the hour display
+
+Every Phase 0 gate passed. Two things to fix, both found by running it:
+
+- `make pin` wrote nothing. It pinned the agent in memory, then stopped on the large model's
+  server being down before saving, so `models.lock.json` was never created.
+- `make timing` printed `0 h` for every phase, because the projections are now minutes.
+
+Decisions: D-036 moves from Provisional to Accepted; measurements recorded in the Outcome
+lines of D-030, D-032, D-034, D-036 and D-037. D-034 stays Provisional, because smoke
+measures single tool calls, not task success.
+
+| File | Change |
+|---|---|
+| `scripts/pin_model.py` | Skips a role whose server is not running, with a note, instead of raising, and still writes whatever was pinned. Takes role names like `check` and `pull`. Says when it wrote the file and which roles are still unpinned. |
+| `Makefile` | `pin` passes `$(ROLES)`. |
+| `scripts/time_rollout.py` | New `clock()`: minutes under an hour, one decimal under 10 hours. |
+| `DECISIONS.md` | D-036 Accepted in the index and its entry; Outcome lines on D-030, D-032, D-034, D-036, D-037. No other old text changed. |
+| `CHANGELOG.md` | This entry. |
+
+Measured on one B200, from `runs/`:
+
+| Gate | Result |
+|---|---|
+| `make smoke` | 20/20 schema-valid, 20/20 right tool, 20/20 right arguments (gate was 18/20) |
+| `make determinism` | 16/16 replies identical alone and in parallel, at temperature 0.7 and 0 |
+| `make timing` | 32 rollouts 16 at a time in 14 s; 0.44 s of wall clock per rollout, median 0.66 s per call |
+| Projection | about 2 min for Phases 1 and 3, 14 to 26 min for Phase 4, 1 min for Phase 5, against a 40-hour gate |
+
 ## 2026-11-30 Check one role; stop vLLM warning about VLLM_ENV
 
 First run on the B200. The agent server came up and served the pinned commit, but

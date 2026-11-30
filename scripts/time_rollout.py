@@ -66,6 +66,15 @@ CANNED_RESULT = json.dumps(
 )
 
 
+def clock(hours: float) -> str:
+    """Hours, or minutes when it is under an hour: '0 h' hid how fast the B200 is."""
+    if hours >= 10:
+        return f"{hours:.0f} h"
+    if hours >= 1:
+        return f"{hours:.1f} h"
+    return f"{hours * 60:.0f} min"
+
+
 def one_rollout(cfg, seed: int, calls: int, client: httpx.Client) -> list[dict]:
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": TASK}]
     steps = []
@@ -130,10 +139,10 @@ def main() -> int:
 
     projection = []
     for label, low, high in STAGES:
-        hours = (low * per_rollout / 3600, high * per_rollout / 3600)
-        span = f"{hours[0]:.0f}" if low == high else f"{hours[0]:.0f} to {hours[1]:.0f}"
-        print(f"  {span:>9} h  {label}")
-        projection.append({"stage": label, "hours_low": hours[0], "hours_high": hours[1]})
+        lo, hi = low * per_rollout / 3600, high * per_rollout / 3600
+        span = clock(lo) if low == high else f"{clock(lo)} to {clock(hi)}"
+        print(f"  {span:>16}  {label}")
+        projection.append({"stage": label, "hours_low": lo, "hours_high": hi})
 
     loop_low, loop_high = projection[1]["hours_low"], projection[1]["hours_high"]
     if loop_high <= GATE_HOURS:

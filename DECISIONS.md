@@ -83,7 +83,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 | D-033 | Serve open models with vLLM, not Ollama | Accepted in part |
 | D-034 | Agent model: Qwen3-8B, thinking off | Provisional |
 | D-035 | Large-model role on the B200: gpt-oss-120b | Accepted in part |
-| D-036 | Parallel rollouts, gated on identical outputs | Provisional |
+| D-036 | Parallel rollouts, gated on identical outputs | Accepted |
 | D-037 | vLLM models pinned by Hugging Face commit | Awaiting review |
 | D-038 | Server addresses from environment variables in models.yaml | Awaiting review |
 
@@ -607,7 +607,15 @@ be explained and defended later, and so that a reader can see how evidence chang
   Concurrent rollouts (`OLLAMA_NUM_PARALLEL`) would also need a decision.
 - **Revisit if:** HPC access ends, session limits stop long runs, or the acceptable-use
   question rules this project out.
-- **Outcome:** Not yet measured on the B200.
+- **Outcome:** Measured on 2026-11-30 on one B200 (log
+  `runs/vllm_agent_c0906a-s15.ufhpc_8000.log`, `runs/timing.json`). Qwen3-8B loaded in about
+  4 minutes and took 15.3 GiB of weights plus 36.5 GiB of KV cache inside its 30% memory
+  share. 32 scripted 10-call rollouts, 16 at once, took 14 s of wall clock: 0.44 s of wall
+  clock per rollout, median 0.66 s per call. Projected: about 2 minutes for Phases 1 and 3,
+  14 to 26 minutes for Phase 4, and 1 minute for Phase 5, against the 40-hour gate. The move
+  off the laptop is settled: the same work there was projected in tens of hours and could
+  not finish one smoke test. The Kaggle fallback (D-017) is now moot. These are scripted
+  rollouts with canned tool results, so real rollouts will be slower.
 
 ## D-031 The Ollama address can be overridden by `HARNESS_OLLAMA_URL`
 
@@ -650,8 +658,12 @@ be explained and defended later, and so that a reader can see how evidence chang
 - **Affects:** `models.lock.json` (written on the HPC), `.cache/llm/`, reproducibility notes.
 - **Revisit if:** A run has to resume on another machine. Then add the machine and the Ollama
   version to the cache key, as a change to D-024.
-- **Outcome:** Not yet measured. Compare the digest that `make check` prints on the HPC with
-  `7f3251fa6878`.
+- **Outcome:** Settled on 2026-11-30. Every Phase 0 number comes from one B200 node serving
+  Qwen3-8B at Hugging Face commit `b968826d9c46`. The comparison with the laptop's Ollama
+  digest `7f3251fa6878` no longer applies: the weights now come from Hugging Face, not
+  Ollama (D-037). No laptop cache was copied to the HPC. The first `make pin` did not write
+  `models.lock.json`, because it stopped on the large model's server being down; the pin is
+  still to be recorded.
 
 ---
 
@@ -707,7 +719,13 @@ be explained and defended later, and so that a reader can see how evidence chang
 - **Affects:** Every result. The smoke gate (18 of 20) is unchanged.
 - **Revisit if:** Smoke fails, or calibration lands outside 20% to 70%. Qwen3-4B is the
   tested smaller choice; a larger model would likely mean giving up batch invariance.
-- **Outcome:** Not yet measured.
+- **Outcome:** `make smoke` on 2026-11-30 passed at the top of its range: 20 of 20
+  schema-valid calls, 20 of 20 the right tool, 20 of 20 with the right arguments, median
+  0.66 s per call (`runs/smoke_Qwen_Qwen3-8B.json`). The gate was 18 of 20. The entry stays
+  Provisional because the smoke test measures single tool calls against the real schemas,
+  not task success, so it does not predict the baseline pass rate. A perfect score is a
+  warning as much as a reassurance: if calibration lands above 70%, the tasks are too easy
+  for this model and step 1.7 has to make them harder or drop to Qwen3-4B.
 
 ## D-035 Large-model role on the B200: gpt-oss-120b
 
@@ -739,7 +757,7 @@ be explained and defended later, and so that a reader can see how evidence chang
   `scripts/time_rollout.py`
 - **Decided by:** Varun (parallel rollouts with batch-invariant mode); Claude, awaiting
   review (16 at once, the gate, the agent server only)
-- **Status:** Provisional, until `make determinism` passes on the B200
+- **Status:** Accepted. The gate passed on 2026-11-30; see the Outcome.
 - **Choice:** Up to 16 rollouts run at once (`agent.concurrency`, which is vLLM's
   `--max-num-seqs`). The agent server runs with `VLLM_BATCH_INVARIANT=1`. `make determinism`
   sends 16 smoke prompts one at a time and then all together, at temperature 0.7 and at 0,
@@ -757,7 +775,16 @@ be explained and defended later, and so that a reader can see how evidence chang
 - **Affects:** `scripts/time_rollout.py`, `src/harness/agent/llm.py`, the Phase 1 rollout
   runner (each parallel rollout must get its own copy of the world database), the timing gate.
 - **Revisit if:** The gate fails, or throughput is too low with the mode on.
-- **Outcome:** Not yet measured on the B200.
+- **Outcome:** Measured on 2026-11-30 (`runs/determinism.json`). All 16 replies were
+  identical sent one at a time and sent together, at temperature 0.7 and at 0. The vLLM log
+  confirms the mode is active: it chose FlashAttention 2 because version 4 does not support
+  batch invariance. So 16 parallel rollouts are safe. With the mode on, 16-way parallelism
+  gave about 13 times the throughput of one rollout at a time: 32 rollouts finished in 14 s
+  of wall clock, against 189 s if their own latencies were summed. What the mode itself
+  costs is not measured, since nothing was run with it off; vLLM documents a cost but gives
+  no figure, and at these speeds it does not matter. vLLM also warns that sampling without
+  an explicit seed may not be batch invariant; `chat()` always sends a seed, which is why
+  this holds.
 
 ## D-037 vLLM models pinned by Hugging Face commit
 
@@ -778,6 +805,9 @@ be explained and defended later, and so that a reader can see how evidence chang
   the weights now come from Hugging Face.
 - **Affects:** `llm.py`, `pin_model.py`, `check_setup.py`, `download_models.sh`, `vllm_up.sh`.
 - **Revisit if:** Never, for the launch experiment.
+- **Outcome:** Works as intended. On 2026-11-30 `make check` read commit `b968826d9c46` back
+  from the running server for `Qwen/Qwen3-8B`, matching the snapshot folder `make pull`
+  created. `models.lock.json` is not written yet (see D-032).
 
 ## D-038 Server addresses from environment variables in models.yaml
 

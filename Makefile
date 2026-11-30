@@ -18,8 +18,8 @@ pull: ## Download models (HPC login node). ROLES=agent for the agent model alone
 check: ## Check the model servers, revisions and pins. ROLES=agent for one
 	$(PY) scripts/check_setup.py $(ROLES)
 
-pin: ## Record each local model's exact revision in models.lock.json
-	$(PY) scripts/pin_model.py
+pin: ## Record each served model's exact revision in models.lock.json
+	$(PY) scripts/pin_model.py $(ROLES)
 
 smoke: ## 20 tool-call prompts against the agent model; gate is 18 valid
 	$(PY) scripts/smoke_toolcalls.py
