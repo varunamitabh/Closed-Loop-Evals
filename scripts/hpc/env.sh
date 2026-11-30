@@ -7,7 +7,6 @@
 
 export BIG="${BIG:-/orange/iruchkin/amitabh.varun}"
 
-# uv: the tool, its Python builds and its download cache
 export UV_INSTALL_DIR="$BIG/uv-bin"
 export UV_PYTHON_INSTALL_DIR="$BIG/uv-python"
 export UV_CACHE_DIR="$BIG/.cache/uv"
