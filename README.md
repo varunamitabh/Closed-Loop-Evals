@@ -24,9 +24,12 @@ cp .env.example .env        # then put your API key in .env (it is gitignored)
 make pull                   # download the agent model, about 3 GB
 make check                  # confirm Ollama, the model and the key all work
 make smoke                  # 20 tool-call prompts; the gate is 18 valid calls
-make timing                 # time scripted rollouts and project laptop hours
+make timing                 # time scripted rollouts and project hours per phase
 make pin                    # record the model's digest once smoke has passed
 ```
+
+Experiments run on an HPC node with an NVIDIA B200, not on the laptop. The steps for that
+node are in [docs/hpc.md](docs/hpc.md).
 
 `make check` tells you what is missing and how to fix it. If `make smoke` fails its gate,
 change `agent.model` and `judge.model` in `models.yaml` and run it again.
@@ -67,12 +70,15 @@ src/harness/
   loop/                mining, attribution, proposer, gate           (Phases 3-4)
   analysis/            statistics and figures                        (Phase 5)
 scripts/               check_setup, pin_model, smoke_toolcalls, time_rollout
+  hpc/                 install_ollama.sh, ollama_up.sh: run Ollama on the HPC GPU node
+docs/hpc.md            how to run on the HPC B200
 skills/                markdown the agent reads; the only thing the loop may edit
 tests/                 unit tests, including the oracle import-isolation test
 traces/                frozen traces and the committed cache of hosted-model responses
 models.yaml            every model the project calls
 models.lock.json       pinned model digests (written by `make pin`)
 DECISIONS.md           the decision log
+CHANGELOG.md           what changed in which files, linked to the decisions
 ```
 
 Two folders are local only and gitignored: `.cache/` holds the local model-call cache and
@@ -88,11 +94,6 @@ Two folders are local only and gitignored: `.cache/` holds the local model-call 
 | 3 Failure mining | Frozen traces, failure classes, attributor | The attributor has a measured accuracy on injected faults |
 | 4 Closed loop | Proposer, gate, runs under V0 and V1 | A gap-per-iteration table exists for both conditions |
 | 5 Ship | Test split, figures, write-up | A fresh clone reproduces every number without running a model |
-
-## How it was built
-
-A coding agent (Claude) wrote the code under the author's direction. The author made the
-design decisions; each one is recorded in [DECISIONS.md](DECISIONS.md) with who decided it.
 
 ## Licence
 

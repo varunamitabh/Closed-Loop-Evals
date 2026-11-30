@@ -60,11 +60,11 @@ be explained and defended later, and so that a reader can see how evidence chang
 | D-010 | Constraints: live in about two weeks, $0, general-purpose | Accepted |
 | D-011 | Standalone project; skills are plain markdown | Accepted |
 | D-012 | Name, licence and visibility | Accepted in part |
-| D-013 | Compute: the laptop first | Accepted |
+| D-013 | Compute: the laptop first | Superseded by D-030 |
 | D-014 | Agent model: 4B class through Ollama | Provisional |
 | D-015 | Large-model role on a free hosted tier | Provisional |
 | D-016 | The judge is the local agent model | Accepted |
-| D-017 | Kaggle is the fallback for Phase 4, behind a 40-hour gate | Provisional |
+| D-017 | Kaggle is the fallback for Phase 4, behind a 40-hour gate | Superseded by D-030 |
 | D-018 | A coding agent writes the code; Varun decides | Accepted |
 | D-019 | Calibration excludes the test split | Accepted |
 | D-020 | Gate candidates one at a time | Accepted |
@@ -77,6 +77,9 @@ be explained and defended later, and so that a reader can see how evidence chang
 | D-027 | World design: fixed clock, no planted problems | Awaiting review |
 | D-028 | Sampling defaults | Provisional |
 | D-029 | Secrets handling | Accepted |
+| D-030 | Compute: the HPC B200, model and harness on one node | Accepted in part |
+| D-031 | The Ollama address can be overridden by `HARNESS_OLLAMA_URL` | Awaiting review |
+| D-032 | One machine for every reported rollout; pin on the HPC | Awaiting review |
 
 ---
 
@@ -281,7 +284,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 
 - **Date / where:** 2026-11-09, planning conversation; roadmap, "Before you start"
 - **Decided by:** Varun (prefers local; cluster is out); Claude, adopted (the split of roles)
-- **Status:** Accepted
+- **Status:** Superseded by D-030
 - **Choice:** Everything runs on an M1 laptop with 8 GB of RAM, except a low-volume
   large-model role (D-015) and an optional fallback for Phase 4 (D-017).
 - **Options considered:** (1) hosted free tiers for every role; (2) one 24 GB GPU on the
@@ -351,7 +354,7 @@ be explained and defended later, and so that a reader can see how evidence chang
 
 - **Date / where:** 2026-11-09, planning conversation; roadmap, Phase 0 timing gate
 - **Decided by:** Claude, adopted
-- **Status:** Provisional, until `make timing` is run
+- **Status:** Superseded by D-030
 - **Choice:** If the measured estimate for Phase 4 passes about 40 laptop hours, Phase 4 runs
   in a free Kaggle GPU notebook with the same model file. It runs as a batch notebook that
   writes traces, not as a server reached through a tunnel.
@@ -563,3 +566,83 @@ be explained and defended later, and so that a reader can see how evidence chang
 - **What changed:** New.
 - **Affects:** `make check`, hosted calls.
 - **Revisit if:** Never.
+
+---
+
+## D-030 Compute: the HPC B200, model and harness on one node
+
+- **Date / where:** 2026-11-30, conversation, after the Phase 0 smoke test failed on the laptop
+- **Decided by:** Varun (move experiments to his HPC server's B200); Claude, awaiting review
+  (run the harness on the same node as the model, install Ollama in user space, pin
+  Ollama 0.40.16)
+- **Status:** Accepted in part. The move is accepted; the details are awaiting review.
+- **Choice:** Every model call and every experiment command runs on the HPC node that has the
+  NVIDIA B200 (183 GB). The Ollama server and the harness run side by side on that node, and
+  the server listens on 127.0.0.1 only. The laptop is for editing and unit tests. Ollama is
+  installed into the home folder at version 0.40.16, the version the laptop ran.
+- **Options considered:** (1) stay on the laptop after freeing memory; (2) Kaggle, per D-017;
+  (3) Ollama on the HPC, harness on the laptop through an SSH tunnel; (4) both on the HPC.
+- **Why:** Measured on 2026-11-09: on the M1 with 8 GB, one 9-token reply from `qwen3.5:4b`
+  took 375 s, with 20.8 of 21.5 GB of swap in use, and `make smoke` crashed on a read
+  timeout. Freeing memory might help but leaves no margin. (2) has small GPUs and unverified
+  weekly quotas. (3) puts a network hop on each of roughly 10 calls per rollout across
+  thousands of rollouts, and the run dies when the laptop sleeps or the tunnel drops. (4) keeps
+  every call on the node and needs no tunnel.
+- **What changed:** Supersedes D-013 (the laptop first) and D-017 (Kaggle as the fallback).
+  The timing script no longer speaks of laptop hours or Kaggle. D-013 recorded that the
+  university cluster had no outbound internet, 12-hour sessions and an acceptable-use policy
+  that probably did not allow a personal project. Whether this HPC server has the same limits
+  is not recorded; Varun to confirm.
+- **Affects:** Where `make pull`, `check`, `smoke`, `timing` and `pin` run; `scripts/hpc/`;
+  `scripts/time_rollout.py`; `docs/hpc.md`. Three entries rest on the 8 GB limit, and none is
+  changed here. Each needs its own decision: D-014 (the agent is 4B because 8 GB holds a 4B
+  model), D-015 (the large role is hosted because 8 GB cannot hold a large model; a 120B
+  open model fits on the B200, which would remove the API key) and D-016 (the judge).
+  Concurrent rollouts (`OLLAMA_NUM_PARALLEL`) would also need a decision.
+- **Revisit if:** HPC access ends, session limits stop long runs, or the acceptable-use
+  question rules this project out.
+- **Outcome:** Not yet measured on the B200.
+
+## D-031 The Ollama address can be overridden by `HARNESS_OLLAMA_URL`
+
+- **Date / where:** 2026-11-30, conversation; `src/harness/config.py`
+- **Decided by:** Claude, awaiting review
+- **Status:** Awaiting review
+- **Choice:** If `HARNESS_OLLAMA_URL` is set, in the environment or in `.env`, it replaces
+  `base_url` for every role with `provider: ollama`. Hosted roles are untouched.
+  `scripts/hpc/ollama_up.sh` starts the server on the first free port from 11434 and sets the
+  variable. `make check` prints where the address came from.
+- **Options considered:** Edit `models.yaml` on the HPC; keep a second models file per machine;
+  reuse Ollama's own `OLLAMA_HOST`; a separate variable read by the harness.
+- **Why:** Only the address differs between machines, so `models.yaml` can stay the single
+  place that names models. A machine-specific edit to it would be easy to commit by mistake.
+  `OLLAMA_HOST` is the server's bind address; it can be `0.0.0.0` or lack a scheme, so it is
+  not a reliable client URL. On a shared node another user may already hold port 11434. The
+  address is not part of the cache key (D-024), so this changes no cached result.
+- **What changed:** New.
+- **Affects:** `src/harness/config.py`, `scripts/check_setup.py`, `scripts/hpc/ollama_up.sh`,
+  `.env.example`, `tests/test_config.py`.
+- **Revisit if:** The model moves to a server that is not Ollama.
+
+## D-032 One machine for every reported rollout; pin on the HPC
+
+- **Date / where:** 2026-11-30, conversation, while moving to the HPC
+- **Decided by:** Claude, awaiting review
+- **Status:** Awaiting review
+- **Choice:** Every rollout behind a reported number runs on the HPC B200 with one Ollama
+  version. `make pin` is run on the HPC, after `make smoke` passes there. Model-call caches
+  from the laptop are never copied to the HPC.
+- **Options considered:** Allow laptop and HPC runs to mix; add the machine and Ollama version
+  to the cache key; keep to one machine.
+- **Why:** The same weights can give different tokens on different hardware and different
+  Ollama versions, because the kernels differ. The laptop used Ollama's MLX runner on Metal;
+  the B200 will use CUDA. The cache key (D-024) holds the model digest, not the machine, so a
+  cached laptop answer would be replayed on the HPC without warning. The laptop's digest for
+  `qwen3.5:4b` was `7f3251fa6878`. Whether Linux gets the same digest is not verified, and
+  pinning on the HPC settles it either way. Nothing had been pinned before this entry.
+- **What changed:** New. Refines D-024 and D-025 without changing their code.
+- **Affects:** `models.lock.json` (written on the HPC), `.cache/llm/`, reproducibility notes.
+- **Revisit if:** A run has to resume on another machine. Then add the machine and the Ollama
+  version to the cache key, as a change to D-024.
+- **Outcome:** Not yet measured. Compare the digest that `make check` prints on the HPC with
+  `7f3251fa6878`.

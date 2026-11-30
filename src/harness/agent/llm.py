@@ -91,7 +91,8 @@ def ollama_digest(cfg: ModelConfig, client: httpx.Client) -> str:
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise ModelNotAvailable(
-                f"Ollama is not reachable at {cfg.base_url}. Open the Ollama app, then retry."
+                f"Ollama is not reachable at {cfg.base_url}. Start it (the Ollama app on a "
+                "laptop; `source scripts/hpc/ollama_up.sh` on the HPC), then retry."
             ) from exc
         names = {cfg.model, f"{cfg.model}:latest"}
         for entry in resp.json().get("models", []):

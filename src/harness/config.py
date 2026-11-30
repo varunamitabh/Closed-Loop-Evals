@@ -17,6 +17,10 @@ MODELS_FILE = ROOT / "models.yaml"
 LOCK_FILE = ROOT / "models.lock.json"
 RUNS_DIR = ROOT / "runs"
 
+# Overrides `base_url` for every Ollama role, so one models.yaml serves the laptop and the
+# HPC node, where the server may sit on another port (D-031). Set by scripts/hpc/ollama_up.sh.
+OLLAMA_URL_ENV = "HARNESS_OLLAMA_URL"
+
 
 @dataclass(frozen=True)
 class ModelConfig:
@@ -48,14 +52,24 @@ class ModelConfig:
         return os.environ.get(self.api_key_env) or None
 
 
+def ollama_url_override() -> str | None:
+    """The Ollama address from HARNESS_OLLAMA_URL (environment or .env), if set."""
+    load_dotenv(ROOT / ".env")
+    url = os.environ.get(OLLAMA_URL_ENV, "").strip().rstrip("/")
+    return url or None
+
+
 def load_models(path: Path = MODELS_FILE) -> dict[str, ModelConfig]:
     raw = yaml.safe_load(path.read_text()) or {}
     known = {f.name for f in fields(ModelConfig)} - {"role"}
+    override = ollama_url_override()
     models = {}
     for role, entry in raw.items():
         unknown = set(entry) - known
         if unknown:
             raise ValueError(f"{path.name}: unknown keys under '{role}': {sorted(unknown)}")
+        if override and entry.get("provider") == "ollama":
+            entry = {**entry, "base_url": override}
         models[role] = ModelConfig(role=role, **entry)
     return models
 

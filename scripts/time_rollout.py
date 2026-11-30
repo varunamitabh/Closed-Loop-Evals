@@ -1,8 +1,8 @@
-"""`make timing`: how long does one rollout take on this laptop? (the Phase 0 timing gate)
+"""`make timing`: how long does one rollout take on this machine? (the Phase 0 timing gate)
 
 Runs scripted 10-call conversations with the real tool schemas and canned tool results,
-with the cache off, then projects laptop hours for each phase. The gate: if Phase 4 is
-projected past 40 hours, it runs on a free Kaggle GPU with the same model file instead.
+with the cache off, then projects hours for each phase on the machine it ran on. The gate:
+Phase 4 should fit in 40 hours. Experiments run on the HPC B200 (D-030), so run this there.
 
 This measures speed only. The conversation is scripted, so nothing here says whether the
 agent is any good.
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import statistics
 
 import httpx
@@ -119,9 +120,12 @@ def main() -> int:
 
     loop_low, loop_high = projection[1]["hours_low"], projection[1]["hours_high"]
     if loop_high <= GATE_HOURS:
-        verdict = "Phase 4 fits on the laptop."
+        verdict = "Phase 4 fits on this machine."
     elif loop_low > GATE_HOURS:
-        verdict = "Phase 4 is past the 40-hour gate: run it on Kaggle with the same model file."
+        verdict = (
+            "Phase 4 is past the 40-hour gate on this machine: run concurrent rollouts "
+            "(OLLAMA_NUM_PARALLEL) or shrink the experiment, and record the choice in DECISIONS.md."
+        )
     else:
         verdict = (
             "Borderline: Phase 4 fits only if most iterations accept their first candidate. "
@@ -135,6 +139,8 @@ def main() -> int:
         json.dumps(
             {
                 "model": cfg.model,
+                "host": platform.node(),  # which machine these numbers describe
+                "ollama_url": cfg.base_url,
                 "calls_per_rollout": args.calls,
                 "seconds_per_rollout": per_rollout,
                 "median_seconds_per_call": per_call,

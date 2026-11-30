@@ -6,7 +6,7 @@ import sys
 
 import httpx
 
-from harness.config import load_lock, load_models
+from harness.config import OLLAMA_URL_ENV, load_lock, load_models, ollama_url_override
 
 
 def main() -> int:
@@ -29,12 +29,14 @@ def main() -> int:
     models = load_models()
     agent, large = models["agent"], models["large"]
 
+    source = f"from {OLLAMA_URL_ENV}" if ollama_url_override() else "from models.yaml"
+
     with httpx.Client(timeout=15) as client:
         # 1. The local model server.
         digest = None
         try:
             server = client.get(f"{agent.base_url}/api/version").json().get("version", "?")
-            report("OK", "Ollama server", f"version {server} at {agent.base_url}")
+            report("OK", "Ollama server", f"version {server} at {agent.base_url} ({source})")
             tags = client.get(f"{agent.base_url}/api/tags").json().get("models", [])
             names = {agent.model, f"{agent.model}:latest"}
             digest = next((m["digest"] for m in tags if m.get("name") in names), None)
@@ -46,8 +48,9 @@ def main() -> int:
             report(
                 "FAIL",
                 "Ollama server",
-                f"not reachable at {agent.base_url}",
-                "open the Ollama app, then run this again",
+                f"not reachable at {agent.base_url} ({source})",
+                "start Ollama (the app on a laptop; `source scripts/hpc/ollama_up.sh` on the "
+                "HPC), then run this again",
             )
 
         # 2. The pin.
