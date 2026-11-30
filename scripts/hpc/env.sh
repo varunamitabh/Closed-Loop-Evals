@@ -24,7 +24,9 @@ export UV_CACHE_DIR="$BIG/.cache/uv"
 export HF_HOME="$BIG/hf"
 
 # vLLM: its own Python environment and its compile caches
-export VLLM_ENV="$BIG/vllm-env"
+# Not named VLLM_ENV: vLLM reads every VLLM_* variable as one of its own and warns about
+# the ones it does not know.
+export HARNESS_VLLM_ENV="$BIG/vllm-env"
 export VLLM_CACHE_ROOT="$BIG/.cache/vllm"
 export TRITON_CACHE_DIR="$BIG/.cache/triton"
 export TORCHINDUCTOR_CACHE_DIR="$BIG/.cache/torchinductor"

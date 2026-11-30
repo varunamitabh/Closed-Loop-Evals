@@ -3,6 +3,29 @@
 What changed in the repo, file by file, and which decision in [DECISIONS.md](DECISIONS.md)
 explains it. Newest first.
 
+## 2026-11-30 Check one role; stop vLLM warning about VLLM_ENV
+
+First run on the B200. The agent server came up and served the pinned commit, but
+`make check` failed on the large model, which Phases 0 and 1 do not start. The vLLM log also
+warned `Unknown vLLM environment variable detected: VLLM_ENV`, because vLLM reads every
+`VLLM_*` variable as one of its own. No decision entry: both are usability fixes.
+
+| File | Change |
+|---|---|
+| `scripts/check_setup.py` | Takes role names and checks only those; no names still means all. An unknown role exits 2 and lists the valid ones. The closing line names what was checked. |
+| `Makefile` | `check` passes `$(ROLES)`, so `make check ROLES=agent` works. |
+| `scripts/hpc/env.sh` | `VLLM_ENV` renamed to `HARNESS_VLLM_ENV`, with a comment saying why. |
+| `scripts/hpc/install_vllm.sh`, `download_models.sh`, `vllm_up.sh` | Use the new name. Anyone who sourced the old `env.sh` must re-source it. |
+| `docs/hpc.md`, `README.md` | The Phase 0 sequence uses `make check ROLES=agent`, and says when to drop it. |
+| `CHANGELOG.md` | This entry. |
+
+Measured on the B200 (log `runs/vllm_agent_c0906a-s15.ufhpc_8000.log`): Qwen3-8B at commit
+`b968826d9c46` loaded in about 4 minutes, 15.3 GiB of weights with 36.5 GiB of KV cache
+inside the 30% memory share, and 30x concurrency available for 8,192-token requests.
+Batch-invariant mode is active: vLLM chose FlashAttention 2 because version 4 does not
+support it. FlashInfer kernels are unavailable (no `nvcc` or `ninja` in the environment), so
+sampling uses the fallback path; that costs some speed and is not a correctness problem.
+
 ## 2026-11-30 Download one model instead of all of them
 
 `make pull` fetched both models, about 80 GB, when Phases 0 and 1 need only the agent's

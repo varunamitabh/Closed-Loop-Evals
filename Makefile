@@ -15,8 +15,8 @@ setup: ## Install dependencies into .venv
 pull: ## Download models (HPC login node). ROLES=agent for the agent model alone
 	bash scripts/hpc/download_models.sh $(ROLES)
 
-check: ## Check each model server, the served revisions and the pins
-	$(PY) scripts/check_setup.py
+check: ## Check the model servers, revisions and pins. ROLES=agent for one
+	$(PY) scripts/check_setup.py $(ROLES)
 
 pin: ## Record each local model's exact revision in models.lock.json
 	$(PY) scripts/pin_model.py

@@ -48,7 +48,7 @@ PY
 
 # Prints the local snapshot folder for a model, at its pinned revision if there is one.
 _snapshot() {
-  HF_HUB_OFFLINE=1 "$VLLM_ENV/bin/python" - "$1" "$2" <<'PY'
+  HF_HUB_OFFLINE=1 "$HARNESS_VLLM_ENV/bin/python" - "$1" "$2" <<'PY'
 import sys
 from huggingface_hub import snapshot_download
 repo, rev = sys.argv[1], sys.argv[2] or None
@@ -81,7 +81,7 @@ _serve() {
 
   echo "Starting $role: $model ($(basename "$path" | cut -c1-12)) on port $port," \
     "${fraction} of GPU memory${invariant:+, batch-invariant}"
-  nohup env ${invariant:+VLLM_BATCH_INVARIANT=1} "$VLLM_ENV/bin/vllm" serve "$path" \
+  nohup env ${invariant:+VLLM_BATCH_INVARIANT=1} "$HARNESS_VLLM_ENV/bin/vllm" serve "$path" \
     --served-model-name "$model" \
     --host 127.0.0.1 --port "$port" \
     --max-model-len "$ctx" \
@@ -112,7 +112,7 @@ _serve() {
 
 _vllm_up() {
   local which="${1:-all}"
-  if [ -z "${VLLM_ENV:-}" ] || [ ! -x "$VLLM_ENV/bin/vllm" ]; then
+  if [ -z "${HARNESS_VLLM_ENV:-}" ] || [ ! -x "$HARNESS_VLLM_ENV/bin/vllm" ]; then
     echo "vLLM is not installed. Run: source scripts/hpc/env.sh; bash scripts/hpc/install_vllm.sh" >&2
     return 1
   fi

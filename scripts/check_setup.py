@@ -1,7 +1,14 @@
-"""`make check`: is everything Phase 0 needs in place? One line per check, with the fix."""
+"""`make check`: is everything Phase 0 needs in place? One line per check, with the fix.
+
+Checks every role in models.yaml, or only the roles named:
+
+    make check                  # agent, judge and large
+    make check ROLES=agent      # just the agent server (Phases 0 and 1)
+"""
 
 from __future__ import annotations
 
+import argparse
 import sys
 
 import httpx
@@ -16,6 +23,17 @@ START_HINT = {
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("roles", nargs="*", help="roles to check (default: all of them)")
+    args = parser.parse_args()
+
+    models = load_models()
+    unknown = sorted(set(args.roles) - set(models))
+    if unknown:
+        print(f"unknown role(s): {unknown}. models.yaml has: {sorted(models)}")
+        return 2
+    chosen = [c for role, c in models.items() if not args.roles or role in args.roles]
+
     failures = 0
 
     def report(state: str, label: str, detail: str = "", fix: str = "") -> None:
@@ -35,7 +53,7 @@ def main() -> int:
     lock = load_lock()
     seen: set[tuple[str, str]] = set()
     with httpx.Client(timeout=15) as client:
-        for cfg in load_models().values():
+        for cfg in chosen:
             if (cfg.base_url, cfg.model) in seen:
                 continue  # the judge shares the agent's server and model
             seen.add((cfg.base_url, cfg.model))
@@ -95,7 +113,8 @@ def main() -> int:
                         "set the model in models.yaml to one of: " + ", ".join(ids[:25]),
                     )
 
-    print("\nAll checks passed." if not failures else f"\n{failures} check(s) failed.")
+    scope = ", ".join(args.roles) if args.roles else "every role"
+    print(f"\nAll checks passed for {scope}." if not failures else f"\n{failures} check(s) failed.")
     return 1 if failures else 0
 
 

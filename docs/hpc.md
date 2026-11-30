@@ -73,12 +73,16 @@ and the GPU memory in use.
 Then the Phase 0 sequence:
 
 ```bash
-make check          # each server answers and serves the right model
-make smoke          # 20 tool-call prompts; the gate is 18 valid
-make determinism    # replies identical alone and in parallel; gate for parallel rollouts
-make timing         # rollouts 16 at a time; projected hours per phase
-make pin            # only after smoke and determinism pass (D-032, D-037)
+make check ROLES=agent   # the server answers and serves the right model
+make smoke               # 20 tool-call prompts; the gate is 18 valid
+make determinism         # replies identical alone and in parallel; gate for parallel rollouts
+make timing              # rollouts 16 at a time; projected hours per phase
+make pin                 # only after smoke and determinism pass (D-032, D-037)
 ```
+
+Drop `ROLES=agent` once the large model is running too, from Phase 2 on; plain `make check`
+reports a role whose server is not up as a failure. `make pin` records whichever models are
+being served, so re-run it after starting the large one.
 
 Stop the servers when you are done:
 

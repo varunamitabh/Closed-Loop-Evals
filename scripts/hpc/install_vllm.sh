@@ -11,7 +11,7 @@
 # Optional: VLLM_VERSION (default 0.34.0, released 2026-11-16).
 set -euo pipefail
 
-: "${VLLM_ENV:?run 'source scripts/hpc/env.sh' first}"
+: "${HARNESS_VLLM_ENV:?run 'source scripts/hpc/env.sh' first}"
 VERSION="${VLLM_VERSION:-0.34.0}"
 
 if ! command -v uv >/dev/null 2>&1; then
@@ -19,9 +19,9 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Installing vLLM ${VERSION} into ${VLLM_ENV}"
-uv venv --python 3.12 "${VLLM_ENV}"
-uv pip install --python "${VLLM_ENV}/bin/python" "vllm==${VERSION}"
+echo "Installing vLLM ${VERSION} into ${HARNESS_VLLM_ENV}"
+uv venv --python 3.12 "${HARNESS_VLLM_ENV}"
+uv pip install --python "${HARNESS_VLLM_ENV}/bin/python" "vllm==${VERSION}"
 
 echo
-"${VLLM_ENV}/bin/python" -c "import vllm, torch; print('vllm', vllm.__version__, '| torch', torch.__version__, '| CUDA build', torch.version.cuda)"
+"${HARNESS_VLLM_ENV}/bin/python" -c "import vllm, torch; print('vllm', vllm.__version__, '| torch', torch.__version__, '| CUDA build', torch.version.cuda)"

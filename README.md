@@ -25,7 +25,7 @@ API key is needed. The full setup, including installing vLLM, is in
 make setup                        # install dependencies into .venv
 make pull ROLES=agent             # download the agent model, about 16 GB
 source scripts/hpc/vllm_up.sh     # start the model servers on the GPU
-make check                        # each server answers with the right model
+make check ROLES=agent            # the server answers with the right model
 make smoke                        # 20 tool-call prompts; the gate is 18 valid calls
 make determinism                  # replies identical alone and in parallel
 make timing                       # time parallel rollouts and project hours per phase
@@ -42,7 +42,7 @@ change `agent.model` and `judge.model` in `models.yaml` and run it again.
 | `make help` | List the commands | |
 | `make setup` | Install dependencies | 0 |
 | `make pull` | Download the models from Hugging Face; `ROLES=agent` for one | 0 |
-| `make check` | Check each model server, the served commits and the pins | 0 |
+| `make check` | Check the model servers, served commits and pins; `ROLES=agent` for one | 0 |
 | `make smoke` | Tool-call smoke test for the agent model | 0 |
 | `make determinism` | Same replies alone and in a parallel batch; gate for parallel rollouts | 0 |
 | `make timing` | Time parallel rollouts and project hours per phase | 0 |

@@ -12,7 +12,7 @@
 set -euo pipefail
 
 : "${HF_HOME:?run 'source scripts/hpc/env.sh' first}"
-: "${VLLM_ENV:?run 'source scripts/hpc/env.sh' first}"
+: "${HARNESS_VLLM_ENV:?run 'source scripts/hpc/env.sh' first}"
 cd "$(dirname "$0")/../.."
 
 # One line per distinct vLLM model: "<repo id> <pinned revision or empty>"
@@ -40,7 +40,7 @@ while read -r repo rev; do
   [ -z "$repo" ] && continue
   echo "Downloading ${repo}${rev:+ at ${rev:0:12}}"
   # gpt-oss also ships original/ and metal/ copies of its weights; vLLM uses neither.
-  "${VLLM_ENV}/bin/hf" download "$repo" ${rev:+--revision "$rev"} \
+  "${HARNESS_VLLM_ENV}/bin/hf" download "$repo" ${rev:+--revision "$rev"} \
     --exclude "original/*" --exclude "metal/*"
 done <<<"$models"
 
