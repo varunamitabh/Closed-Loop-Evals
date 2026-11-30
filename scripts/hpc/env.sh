@@ -5,7 +5,15 @@
 # Add one line to ~/.bashrc (adjust the path if the repo moves):
 #     source /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals/scripts/hpc/env.sh
 
+# Where every large file goes. Set BIG yourself to override it, but note that an old
+# "export BIG=..." left in ~/.bashrc also counts as an override; the check below catches one
+# pointing somewhere that does not exist.
 export BIG="${BIG:-/orange/iruchkin/amitabh.varun}"
+
+if [ ! -d "$BIG" ]; then
+  echo "env.sh: BIG is $BIG, which does not exist, so downloads and caches would fail." >&2
+  echo "env.sh: remove any 'export BIG=' line from ~/.bashrc, or create that folder." >&2
+fi
 
 # uv: the tool, its Python builds and its download cache
 export UV_INSTALL_DIR="$BIG/uv-bin"

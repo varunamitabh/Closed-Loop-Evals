@@ -44,11 +44,15 @@ bash scripts/hpc/install_vllm.sh
 
 The last line it prints should name vLLM 0.34.0 and a CUDA build of PyTorch.
 
-**4. Download the models** (about 80 GB, into `$BIG/hf`).
+**4. Download the models** into `$BIG/hf`. Phases 0 and 1 need only the agent model, about
+16 GB:
 
 ```bash
-make pull
+make pull ROLES=agent
 ```
+
+The large model (about 65 GB) is first used in Phase 2. Fetch it when you get there, or run
+`make pull` with no `ROLES` to download both at once.
 
 No API key is needed for anything above.
 

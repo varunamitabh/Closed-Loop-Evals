@@ -12,8 +12,8 @@ help: ## List the commands
 setup: ## Install dependencies into .venv
 	uv sync
 
-pull: ## Download the models in models.yaml (HPC login node; about 80 GB)
-	bash scripts/hpc/download_models.sh
+pull: ## Download models (HPC login node). ROLES=agent for the agent model alone
+	bash scripts/hpc/download_models.sh $(ROLES)
 
 check: ## Check each model server, the served revisions and the pins
 	$(PY) scripts/check_setup.py

@@ -3,6 +3,28 @@
 What changed in the repo, file by file, and which decision in [DECISIONS.md](DECISIONS.md)
 explains it. Newest first.
 
+## 2026-11-30 Download one model instead of all of them
+
+`make pull` fetched both models, about 80 GB, when Phases 0 and 1 need only the agent's
+16 GB. No decision entry: which models the project uses is unchanged (D-034, D-035).
+
+| File | Change |
+|---|---|
+| `scripts/hpc/download_models.sh` | Takes role names as arguments and downloads only those models; no arguments still means all. An unknown role is an error that lists the valid ones. |
+| `Makefile` | `pull` passes `$(ROLES)`, so `make pull ROLES=agent` works. |
+| `docs/hpc.md`, `README.md` | Step 4 and the quick start download the agent model first and say when the large one is needed. |
+| `CHANGELOG.md` | This entry. |
+
+## 2026-11-30 env.sh warns when BIG points nowhere
+
+A stale `export BIG=` line in `~/.bashrc` silently overrode the folder in `env.sh`, because
+`BIG` is only filled in when unset, and the wrong path failed quietly. No decision entry.
+
+| File | Change |
+|---|---|
+| `scripts/hpc/env.sh` | Warns on stderr if `$BIG` is not an existing directory, and says that a stale `export BIG=` in `~/.bashrc` is one cause. |
+| `CHANGELOG.md` | This entry. |
+
 ## 2026-11-30 Correct the /orange path
 
 The downloads folder is `/orange/iruchkin/amitabh.varun`, not `/orange/amitabh.varun` as the
