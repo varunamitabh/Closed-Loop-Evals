@@ -5,21 +5,28 @@ that GPU (D-033): Qwen3-8B as the agent and judge (D-034), and gpt-oss-120b as t
 model (D-035). Everything here is free: vLLM and both models are open source under Apache
 2.0, and Hugging Face downloads need no account or key.
 
-The home folder is full, so everything large lives under `/orange/amitabh.varun`.
+Two places on the HPC:
+
+| What | Where |
+|---|---|
+| The repo, its `.venv/`, `runs/` and `.cache/llm/` | `/blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals` |
+| Model weights, vLLM, uv, Python and every download cache | `/orange/amitabh.varun` |
+
+The home folder is full, so nothing large goes there.
 
 ## One-time setup (login node, which has internet)
 
-**1. Put the repo on /orange and load the environment.**
+**1. Load the environment from the repo.**
 
 ```bash
-cd /orange/amitabh.varun
-git clone https://github.com/varunamitabh/closed-loop-evals.git   # or move your copy here
-cd closed-loop-evals
-echo 'source /orange/amitabh.varun/closed-loop-evals/scripts/hpc/env.sh' >> ~/.bashrc
+cd /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals
+echo 'source /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals/scripts/hpc/env.sh' >> ~/.bashrc
 source ~/.bashrc
+echo "$HF_HOME"    # should print /orange/amitabh.varun/hf
 ```
 
-`scripts/hpc/env.sh` points uv, Python, Hugging Face, vLLM and every cache at `/orange`.
+`scripts/hpc/env.sh` points uv, Python, Hugging Face, vLLM and every cache at
+`/orange/amitabh.varun`. To use another folder for those, set `BIG` before sourcing it.
 
 **2. Install uv, then the project's dependencies.**
 
@@ -50,7 +57,7 @@ Get onto the GPU node (an interactive job, or `ssh`, as your HPC requires) and s
 so a dropped connection does not kill a run. Then:
 
 ```bash
-cd /orange/amitabh.varun/closed-loop-evals
+cd /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals
 source scripts/hpc/vllm_up.sh agent     # Phase 0 and 1 need only the agent
 ```
 

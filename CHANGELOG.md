@@ -3,6 +3,19 @@
 What changed in the repo, file by file, and which decision in [DECISIONS.md](DECISIONS.md)
 explains it. Newest first.
 
+## 2026-11-30 Repo on /blue, models on /orange
+
+On the HPC the repo lives at `/blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals`,
+and only the downloads go to `/orange/amitabh.varun`. No decision entry: this changes paths
+in the instructions only. No code changed: the scripts find the repo from their own location,
+and `env.sh` already sent every download and cache to `/orange`.
+
+| File | Change |
+|---|---|
+| `scripts/hpc/env.sh` | The `~/.bashrc` line in the header comment points at the repo on `/blue`. |
+| `docs/hpc.md` | A table of what lives where; step 1 no longer clones onto `/orange`; the GPU-node `cd` uses the `/blue` path. |
+| `CHANGELOG.md` | This entry. |
+
 ## 2026-11-30 vLLM on the B200, Qwen3-8B, gpt-oss-120b locally, parallel rollouts
 
 Varun chose: vLLM (because it is free), Qwen3-8B as the agent, the large model on the B200,

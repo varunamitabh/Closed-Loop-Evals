@@ -1,8 +1,9 @@
 # Environment for the HPC. Keeps every large file under /orange, because the home folder is
-# full: Python, packages, model weights and every cache (D-030).
+# full: Python, packages, model weights and every cache (D-030). The repo itself can live
+# anywhere; on this HPC it is on /blue.
 #
-# Add one line to ~/.bashrc (adjust the path if the repo lives elsewhere):
-#     source /orange/amitabh.varun/closed-loop-evals/scripts/hpc/env.sh
+# Add one line to ~/.bashrc (adjust the path if the repo moves):
+#     source /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals/scripts/hpc/env.sh
 
 export BIG="${BIG:-/orange/amitabh.varun}"
 
