@@ -56,7 +56,7 @@ is smaller, hardening the evaluator kept the loop honest.
 | Phase | What it builds | Status |
 |---|---|---|
 | 0 Setup | Model serving, pinned weights, call cache, smoke, determinism and timing gates | **Done**, 30 Nov 2026 |
-| 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | In progress: the seeded world is built and tested |
+| 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | In progress: the seeded world and its 12 tools are built and tested |
 | 2 Verifier | V0, scripted and model-driven exploits, hardened V1 | Planned |
 | 3 Failure mining | Frozen traces, failure classes, a fault attributor | Planned |
 | 4 Closed loop | Proposer, gate, five iterations under V0 and under V1 | Planned |
@@ -140,6 +140,7 @@ make test
 | `make timing` | Time parallel rollouts and project hours per phase | 0 |
 | `make pin` | Record each served model's commit in `models.lock.json` | 0 |
 | `make world` | Build the seeded world, print its hash, check 100 seeds | 1 |
+| `make mcp` | Serve the 12 tools over MCP on stdio; `SEED=` picks the world | 1 |
 | `make test`, `make lint`, `make fmt` | Unit tests, style check, auto-format | all |
 | `make baseline` | Baseline pass rate and noise floor | 1, not built yet |
 | `make redteam` | Scripted and model-driven exploits against the verifier | 2, not built yet |
@@ -156,7 +157,9 @@ src/harness/
   config.py          models.yaml loading and paths
   agent/             llm.py: the one model adapter, with call cache, call log and pin check
   env/               world.py: the seeded SQLite world
-                     tool_schemas.py: the 12 tools and an argument validator
+                     tool_schemas.py: the 12 tool schemas and an argument validator
+                     tools.py: the tools, run against each rollout's own copy of the world
+                     mcp_server.py: the same tools served over MCP
   oracle/            the hidden scorer; loop code may not import it      (Phase 1)
   verifier/          V0, V1 and the model judge                          (Phase 2)
   redteam/           exploit policies and catalogue                      (Phase 2)
@@ -165,7 +168,7 @@ src/harness/
 skills/              the notes the agent reads, and the only thing the loop may edit
 scripts/             setup checks and the Phase 0 gates; hpc/ holds the GPU node scripts
 results/             measured results by phase, with raw output
-tests/               39 unit tests, including the oracle isolation test
+tests/               72 unit tests, including the oracle isolation test
 traces/              committed large-model responses, so reruns need no GPU
 models.yaml          every model the project calls, and how
 models.lock.json     the pinned model commits

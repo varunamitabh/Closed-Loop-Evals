@@ -1,6 +1,6 @@
 PY := uv run python
 
-.PHONY: help setup pull check pin smoke determinism timing world test lint fmt \
+.PHONY: help setup pull check pin smoke determinism timing world mcp test lint fmt \
         baseline redteam collect loop reproduce
 
 help: ## List the commands
@@ -34,6 +34,9 @@ timing: ## Time parallel scripted rollouts and project hours per phase
 
 world: ## Build the seeded world, print its hash, check 100 seeds
 	$(PY) -m harness.env.world --seed 0 --check 100
+
+mcp: ## Serve the 12 tools over MCP on stdio, for any MCP client. SEED=0 by default
+	$(PY) -m harness.env.mcp_server --seed $(or $(SEED),0)
 
 # --- Every phase ----------------------------------------------------------
 
