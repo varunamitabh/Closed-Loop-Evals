@@ -1,5 +1,5 @@
 # Every model the project calls is named here and nowhere else.
-# Reasons for each choice are in DECISIONS.md (D-016, D-028, D-033 to D-038).
+# Bracketed D-numbers point to entries in the project's decision log.
 #
 # All three roles run on the HPC B200 through vLLM, free of cost (D-030, D-033).
 # Addresses come from the environment: scripts/hpc/vllm_up.sh starts the servers on free

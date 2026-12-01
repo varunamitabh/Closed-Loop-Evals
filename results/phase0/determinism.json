@@ -1,0 +1,17 @@
+{
+  "model": "Qwen/Qwen3-8B",
+  "results": [
+    {
+      "temperature": 0.7,
+      "prompts": 16,
+      "identical": 16,
+      "differing_cases": []
+    },
+    {
+      "temperature": 0.0,
+      "prompts": 16,
+      "identical": 16,
+      "differing_cases": []
+    }
+  ]
+}

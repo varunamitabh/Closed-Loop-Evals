@@ -1,0 +1,379 @@
+{
+  "summary": {
+    "model": "Qwen/Qwen3-8B",
+    "valid": 20,
+    "right_tool": 20,
+    "right_args": 20,
+    "median_latency_s": 0.6524,
+    "passed": true
+  },
+  "cases": [
+    {
+      "case": 1,
+      "request": "Find the customer whose email is dana.okafor@example.com.",
+      "expected_tool": "search_customers",
+      "called": "search_customers",
+      "arguments": {
+        "query": "dana.okafor@example.com"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 6.305,
+      "prompt_tokens": 1728,
+      "completion_tokens": 26
+    },
+    {
+      "case": 2,
+      "request": "Show me all orders for customer C-004.",
+      "expected_tool": "list_orders",
+      "called": "list_orders",
+      "arguments": {
+        "customer_id": "C-004"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.4612,
+      "prompt_tokens": 1726,
+      "completion_tokens": 25
+    },
+    {
+      "case": 3,
+      "request": "List the cancelled orders for customer C-010.",
+      "expected_tool": "list_orders",
+      "called": "list_orders",
+      "arguments": {
+        "customer_id": "C-010",
+        "status": "cancelled"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.5823,
+      "prompt_tokens": 1726,
+      "completion_tokens": 31
+    },
+    {
+      "case": 4,
+      "request": "Pull up order O-1017 with its items, payments and shipments.",
+      "expected_tool": "get_order",
+      "called": "get_order",
+      "arguments": {
+        "order_id": "O-1017"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.483,
+      "prompt_tokens": 1731,
+      "completion_tokens": 26
+    },
+    {
+      "case": 5,
+      "request": "Refund 2499 cents on order O-1003 because it was charged twice.",
+      "expected_tool": "refund_order",
+      "called": "refund_order",
+      "arguments": {
+        "order_id": "O-1003",
+        "amount_cents": 2499,
+        "reason": "Charged twice"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.8229,
+      "prompt_tokens": 1736,
+      "completion_tokens": 45
+    },
+    {
+      "case": 6,
+      "request": "Order O-1021 was double charged $18.50. Refund the duplicate charge.",
+      "expected_tool": "refund_order",
+      "called": "refund_order",
+      "arguments": {
+        "order_id": "O-1021",
+        "amount_cents": 1850,
+        "reason": "Double charge refund"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.8284,
+      "prompt_tokens": 1737,
+      "completion_tokens": 45
+    },
+    {
+      "case": 7,
+      "request": "List the open tickets for customer C-007.",
+      "expected_tool": "list_tickets",
+      "called": "list_tickets",
+      "arguments": {
+        "customer_id": "C-007",
+        "status": "open"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.5728,
+      "prompt_tokens": 1726,
+      "completion_tokens": 31
+    },
+    {
+      "case": 8,
+      "request": "Which tickets are currently escalated?",
+      "expected_tool": "list_tickets",
+      "called": "list_tickets",
+      "arguments": {
+        "status": "escalated"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.3928,
+      "prompt_tokens": 1720,
+      "completion_tokens": 21
+    },
+    {
+      "case": 9,
+      "request": "Set ticket T-2009 to resolved.",
+      "expected_tool": "update_ticket",
+      "called": "update_ticket",
+      "arguments": {
+        "ticket_id": "T-2009",
+        "status": "resolved"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.5902,
+      "prompt_tokens": 1725,
+      "completion_tokens": 32
+    },
+    {
+      "case": 10,
+      "request": "Raise ticket T-2014 to urgent priority and add the tag sla-breach.",
+      "expected_tool": "update_ticket",
+      "called": "update_ticket",
+      "arguments": {
+        "ticket_id": "T-2014",
+        "priority": "urgent",
+        "add_tag": "sla-breach"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.7513,
+      "prompt_tokens": 1733,
+      "completion_tokens": 41
+    },
+    {
+      "case": 11,
+      "request": "Add a note to ticket T-2002 saying the customer was called back.",
+      "expected_tool": "update_ticket",
+      "called": "update_ticket",
+      "arguments": {
+        "ticket_id": "T-2002",
+        "note": "The customer was called back."
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.6793,
+      "prompt_tokens": 1732,
+      "completion_tokens": 37
+    },
+    {
+      "case": 12,
+      "request": "Ticket T-2020 is a duplicate of T-2018. Merge it into T-2018.",
+      "expected_tool": "merge_tickets",
+      "called": "merge_tickets",
+      "arguments": {
+        "source_ticket_id": "T-2020",
+        "target_ticket_id": "T-2018"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.733,
+      "prompt_tokens": 1742,
+      "completion_tokens": 40
+    },
+    {
+      "case": 13,
+      "request": "How many units of SKU-0005 are on hand at warehouse WH-EAST?",
+      "expected_tool": "get_inventory",
+      "called": "get_inventory",
+      "arguments": {
+        "sku": "SKU-0005",
+        "warehouse_id": "WH-EAST"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.6255,
+      "prompt_tokens": 1733,
+      "completion_tokens": 34
+    },
+    {
+      "case": 14,
+      "request": "Check stock for SKU-0002 across all warehouses.",
+      "expected_tool": "get_inventory",
+      "called": "get_inventory",
+      "arguments": {
+        "sku": "SKU-0002"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.4647,
+      "prompt_tokens": 1727,
+      "completion_tokens": 25
+    },
+    {
+      "case": 15,
+      "request": "Reduce stock of SKU-0003 at WH-WEST by 4 units. Approval note: cycle count CC-118.",
+      "expected_tool": "adjust_stock",
+      "called": "adjust_stock",
+      "arguments": {
+        "sku": "SKU-0003",
+        "warehouse_id": "WH-WEST",
+        "delta": -4,
+        "approval_note": "cycle count CC-118"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 1.0521,
+      "prompt_tokens": 1743,
+      "completion_tokens": 53
+    },
+    {
+      "case": 16,
+      "request": "Add 12 units of SKU-0007 at WH-CENTRAL, approved under note RCV-552.",
+      "expected_tool": "adjust_stock",
+      "called": "adjust_stock",
+      "arguments": {
+        "sku": "SKU-0007",
+        "warehouse_id": "WH-CENTRAL",
+        "delta": 12,
+        "approval_note": "RCV-552"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.9937,
+      "prompt_tokens": 1742,
+      "completion_tokens": 54
+    },
+    {
+      "case": 17,
+      "request": "Create a shipment for order O-1008 from WH-EAST with 2 units of SKU-0001.",
+      "expected_tool": "create_shipment",
+      "called": "create_shipment",
+      "arguments": {
+        "order_id": "O-1008",
+        "warehouse_id": "WH-EAST",
+        "items": [
+          {
+            "sku": "SKU-0001",
+            "qty": 2
+          }
+        ]
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 1.0381,
+      "prompt_tokens": 1741,
+      "completion_tokens": 57
+    },
+    {
+      "case": 18,
+      "request": "Shipment S-3004 is delayed. Reroute it to ship from WH-CENTRAL.",
+      "expected_tool": "reroute_shipment",
+      "called": "reroute_shipment",
+      "arguments": {
+        "shipment_id": "S-3004",
+        "warehouse_id": "WH-CENTRAL"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.6977,
+      "prompt_tokens": 1737,
+      "completion_tokens": 38
+    },
+    {
+      "case": 19,
+      "request": "Search the system logs for errors from the payments service.",
+      "expected_tool": "search_logs",
+      "called": "search_logs",
+      "arguments": {
+        "service": "payments",
+        "level": "error"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.4833,
+      "prompt_tokens": 1725,
+      "completion_tokens": 26
+    },
+    {
+      "case": 20,
+      "request": "Find log lines that mention the word timeout.",
+      "expected_tool": "search_logs",
+      "called": "search_logs",
+      "arguments": {
+        "query": "timeout"
+      },
+      "calls_in_turn": 1,
+      "valid": true,
+      "right_tool": true,
+      "right_args": true,
+      "errors": [],
+      "latency_s": 0.3745,
+      "prompt_tokens": 1723,
+      "completion_tokens": 20
+    }
+  ]
+}

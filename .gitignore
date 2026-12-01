@@ -16,3 +16,10 @@ runs/
 *.db
 
 .DS_Store
+
+# Machine-specific settings: the large-storage folder on a GPU node (see site.env.example).
+scripts/hpc/site.env
+
+# Working notes, not published for now.
+DECISIONS.md
+CHANGELOG.md

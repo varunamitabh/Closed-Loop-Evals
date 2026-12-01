@@ -166,7 +166,7 @@ def main() -> int:
             {
                 "model": cfg.model,
                 "host": platform.node(),  # which machine these numbers describe
-                "ollama_url": cfg.base_url,
+                "server_url": cfg.base_url,
                 "calls_per_rollout": args.calls,
                 "rollouts": rollouts,
                 "concurrency": args.concurrency,

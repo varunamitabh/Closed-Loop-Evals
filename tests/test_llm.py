@@ -221,7 +221,7 @@ def vllm_cfg(tmp_path) -> ModelConfig:
 def vllm_client(seen: list, served: str = "Org/Model-8B", commit: str = COMMIT) -> httpx.Client:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/models":
-            root = f"/orange/hf/hub/models--Org--Model-8B/snapshots/{commit}"
+            root = f"/data/hf/hub/models--Org--Model-8B/snapshots/{commit}"
             return httpx.Response(200, json={"data": [{"id": served, "root": root}]})
         seen.append(request)
         call = {

@@ -1,0 +1,7 @@
+{
+  "Qwen/Qwen3-8B": {
+    "pinned_on": "2026-11-30",
+    "provider": "vllm",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218"
+  }
+}

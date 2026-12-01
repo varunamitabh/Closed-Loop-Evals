@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install vLLM into its own Python environment under /orange (D-033). Free and open source.
+# Install vLLM into its own Python environment under $BIG (D-033). Free and open source.
 #
 # Run once, on a node with internet access (usually the login node), after
 # `source scripts/hpc/env.sh`:

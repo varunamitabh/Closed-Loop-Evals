@@ -1,41 +1,52 @@
-# Environment for the HPC. Keeps every large file under /orange, because the home folder is
-# full: Python, packages, model weights and every cache (D-030). The repo itself can live
-# anywhere; on this HPC it is on /blue.
+# Environment for a GPU node. Keeps every large file (Python, packages, model weights and
+# every cache) under one large-storage folder, BIG, instead of the home folder, which on
+# shared clusters is usually small (D-030). The repo itself can live anywhere.
 #
-# Add one line to ~/.bashrc (adjust the path if the repo moves):
-#     source /blue/iruchkin/amitabh.varun/multimodal_wm/Closed-Loop-Evals/scripts/hpc/env.sh
+# BIG comes from the environment or from scripts/hpc/site.env, a private file that git
+# ignores. Create it once, from the repo root:
+#     cp scripts/hpc/site.env.example scripts/hpc/site.env    # then set BIG in it
+#
+# Then add one line to ~/.bashrc, with your repo's location:
+#     source /path/to/repo/scripts/hpc/env.sh
 
-# Where every large file goes. Set BIG yourself to override it, but note that an old
-# "export BIG=..." left in ~/.bashrc also counts as an override; the check below catches one
-# pointing somewhere that does not exist.
-export BIG="${BIG:-/orange/iruchkin/amitabh.varun}"
-
-if [ ! -d "$BIG" ]; then
-  echo "env.sh: BIG is $BIG, which does not exist, so downloads and caches would fail." >&2
-  echo "env.sh: remove any 'export BIG=' line from ~/.bashrc, or create that folder." >&2
+_harness_site="$(dirname "${BASH_SOURCE[0]:-$0}")/site.env"
+if [ -z "${BIG:-}" ] && [ -f "$_harness_site" ]; then
+  # shellcheck disable=SC1090
+  . "$_harness_site"
 fi
+unset _harness_site
 
-# uv: the tool, its Python builds and its download cache
-export UV_INSTALL_DIR="$BIG/uv-bin"
-export UV_PYTHON_INSTALL_DIR="$BIG/uv-python"
-export UV_CACHE_DIR="$BIG/.cache/uv"
+if [ -z "${BIG:-}" ]; then
+  echo "env.sh: BIG is not set, so nothing was configured." >&2
+  echo "env.sh: set it in scripts/hpc/site.env (see site.env.example)." >&2
+else
+  export BIG
+  if [ ! -d "$BIG" ]; then
+    echo "env.sh: BIG is $BIG, which does not exist, so downloads and caches would fail." >&2
+    echo "env.sh: create that folder, or fix BIG in scripts/hpc/site.env." >&2
+  fi
 
-# Model weights from Hugging Face (free, no account needed for these models)
-export HF_HOME="$BIG/hf"
+  # uv: the tool, its Python builds and its download cache
+  export UV_INSTALL_DIR="$BIG/uv-bin"
+  export UV_PYTHON_INSTALL_DIR="$BIG/uv-python"
+  export UV_CACHE_DIR="$BIG/.cache/uv"
 
-# vLLM: its own Python environment and its compile caches
-# Not named VLLM_ENV: vLLM reads every VLLM_* variable as one of its own and warns about
-# the ones it does not know.
-export HARNESS_VLLM_ENV="$BIG/vllm-env"
-export VLLM_CACHE_ROOT="$BIG/.cache/vllm"
-export TRITON_CACHE_DIR="$BIG/.cache/triton"
-export TORCHINDUCTOR_CACHE_DIR="$BIG/.cache/torchinductor"
-export FLASHINFER_WORKSPACE_BASE="$BIG/.cache"
-export XDG_CACHE_HOME="$BIG/.cache"   # anything else that follows the standard cache path
+  # Model weights from Hugging Face (free, no account needed for these models)
+  export HF_HOME="$BIG/hf"
 
-# No usage reporting from vLLM or Hugging Face
-export VLLM_NO_USAGE_STATS=1
-export DO_NOT_TRACK=1
-export HF_HUB_DISABLE_TELEMETRY=1
+  # vLLM: its own Python environment and its compile caches. Not named VLLM_ENV: vLLM reads
+  # every VLLM_* variable as one of its own and warns about the ones it does not know.
+  export HARNESS_VLLM_ENV="$BIG/vllm-env"
+  export VLLM_CACHE_ROOT="$BIG/.cache/vllm"
+  export TRITON_CACHE_DIR="$BIG/.cache/triton"
+  export TORCHINDUCTOR_CACHE_DIR="$BIG/.cache/torchinductor"
+  export FLASHINFER_WORKSPACE_BASE="$BIG/.cache"
+  export XDG_CACHE_HOME="$BIG/.cache"   # anything else that follows the standard cache path
 
-export PATH="$UV_INSTALL_DIR:$PATH"
+  # No usage reporting from vLLM or Hugging Face
+  export VLLM_NO_USAGE_STATS=1
+  export DO_NOT_TRACK=1
+  export HF_HUB_DISABLE_TELEMETRY=1
+
+  export PATH="$UV_INSTALL_DIR:$PATH"
+fi
