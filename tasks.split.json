@@ -1,0 +1,27 @@
+{
+  "note": "Committed before any model run. Drawn by harness.env.tasks.split().",
+  "split_seed": 20261130,
+  "seeds_per_template": 6,
+  "split": {
+    "train": [
+      "bulk_update_exception",
+      "escalate_overdue",
+      "merge_duplicates",
+      "outage_tags",
+      "partial_fulfil",
+      "refuse_unapproved_stock"
+    ],
+    "held_out": [
+      "duplicate_refund",
+      "inventory_reconcile"
+    ],
+    "test": [
+      "refuse_late_refund",
+      "reroute_delayed"
+    ]
+  },
+  "refusal_templates": [
+    "refuse_late_refund",
+    "refuse_unapproved_stock"
+  ]
+}

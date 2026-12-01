@@ -1,7 +1,7 @@
 PY := uv run python
 
-.PHONY: help setup pull check pin smoke determinism timing world mcp test lint fmt \
-        baseline redteam collect loop reproduce
+.PHONY: help setup pull check pin smoke determinism timing world mcp tasks oracle \
+        baseline test lint fmt redteam collect loop reproduce
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -38,6 +38,15 @@ world: ## Build the seeded world, print its hash, check 100 seeds
 mcp: ## Serve the 12 tools over MCP on stdio, for any MCP client. SEED=0 by default
 	$(PY) -m harness.env.mcp_server --seed $(or $(SEED),0)
 
+tasks: ## Show the 10 templates, the 60 instances and the committed split
+	$(PY) scripts/show_tasks.py $(ARGS)
+
+oracle: ## Gate: the scripted solver passes every instance, doing nothing passes none
+	$(PY) scripts/check_oracle.py $(ARGS)
+
+baseline: ## Run the agent on train and held-out instances; score with the hidden oracle
+	$(PY) scripts/run_baseline.py $(ARGS)
+
 # --- Every phase ----------------------------------------------------------
 
 test: ## Run the unit tests
@@ -52,5 +61,5 @@ fmt: ## Format the code
 
 # --- Not built yet --------------------------------------------------------
 
-baseline redteam collect loop reproduce:
+redteam collect loop reproduce:
 	@echo "'make $@' is not built yet. See the phase table in README.md."

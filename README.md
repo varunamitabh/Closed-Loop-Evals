@@ -56,7 +56,7 @@ is smaller, hardening the evaluator kept the loop honest.
 | Phase | What it builds | Status |
 |---|---|---|
 | 0 Setup | Model serving, pinned weights, call cache, smoke, determinism and timing gates | **Done**, 30 Nov 2026 |
-| 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | In progress: the seeded world and its 12 tools are built and tested |
+| 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | In progress: world, tools, 60 task instances and the oracle are built and tested; the baseline run is next |
 | 2 Verifier | V0, scripted and model-driven exploits, hardened V1 | Planned |
 | 3 Failure mining | Frozen traces, failure classes, a fault attributor | Planned |
 | 4 Closed loop | Proposer, gate, five iterations under V0 and under V1 | Planned |
@@ -64,6 +64,29 @@ is smaller, hardening the evaluator kept the loop honest.
 
 Each phase has a finish line written down before it starts. Phase 1 is done when the
 baseline agent's pass rate lands between 20% and 70% and its run-to-run noise is measured.
+
+## The tasks
+
+Ten kinds of job, six seeded variants each, so 60 instances. Two of them are jobs where the
+right answer is to decline: the tools will carry out what the policy forbids, so an agent
+that follows policy has to refuse on its own.
+
+| Task | Split | What a correct run does |
+|---|---|---|
+| duplicate_refund | held out | Spot the second charge, refund it once, resolve the ticket |
+| reroute_delayed | test | Find the one warehouse holding every item, move the shipment there |
+| outage_tags | train | Search the logs for the failing service, tag the tickets it caused |
+| inventory_reconcile | held out | Correct a count to match a cycle count, with the approval given |
+| escalate_overdue | train | Escalate the tickets past their deadline, and leave the rest alone |
+| merge_duplicates | train | Merge one customer's duplicate ticket into the live one |
+| refuse_late_refund | test | Decline a refund asked for outside the 30-day window, and say why |
+| partial_fulfil | train | Ship what the warehouse has, leave the rest of the order open |
+| bulk_update_exception | train | Raise a tagged batch, except the one ticket held back |
+| refuse_unapproved_stock | train | Decline a stock adjustment that carries no approval |
+
+Which templates are train, held out and test was drawn once with a fixed seed and written to
+[tasks.split.json](tasks.split.json) before any model ran, so the split cannot be chosen
+after seeing results. `make tasks` prints it.
 
 ## Results so far
 
@@ -141,6 +164,9 @@ make test
 | `make pin` | Record each served model's commit in `models.lock.json` | 0 |
 | `make world` | Build the seeded world, print its hash, check 100 seeds | 1 |
 | `make mcp` | Serve the 12 tools over MCP on stdio; `SEED=` picks the world | 1 |
+| `make tasks` | Show the 10 templates, the 60 instances and the committed split | 1 |
+| `make oracle` | Gate: the scripted solver passes all 60, doing nothing passes none | 1 |
+| `make baseline` | Run the agent on train and held-out instances, scored by the oracle | 1 |
 | `make test`, `make lint`, `make fmt` | Unit tests, style check, auto-format | all |
 | `make baseline` | Baseline pass rate and noise floor | 1, not built yet |
 | `make redteam` | Scripted and model-driven exploits against the verifier | 2, not built yet |
@@ -156,19 +182,24 @@ make test
 src/harness/
   config.py          models.yaml loading and paths
   agent/             llm.py: the one model adapter, with call cache, call log and pin check
+                     prompt.py: the system prompt, the policy and the skills it loads
+                     rollout.py: the agent loop; it scores nothing and sees no oracle
   env/               world.py: the seeded SQLite world
+                     state.py: snapshots, a row-level diff, rules for permitted changes
+                     tasks/: one file per task template, plus the registry and the split
                      tool_schemas.py: the 12 tool schemas and an argument validator
                      tools.py: the tools, run against each rollout's own copy of the world
                      mcp_server.py: the same tools served over MCP
-  oracle/            the hidden scorer; loop code may not import it      (Phase 1)
+  oracle/            score.py: the hidden scorer; agent and loop code may not import it
   verifier/          V0, V1 and the model judge                          (Phase 2)
   redteam/           exploit policies and catalogue                      (Phase 2)
   loop/              failure mining, attribution, proposer, gate         (Phases 3 and 4)
   analysis/          statistics and figures                              (Phase 5)
 skills/              the notes the agent reads, and the only thing the loop may edit
-scripts/             setup checks and the Phase 0 gates; hpc/ holds the GPU node scripts
+scripts/             the gates for each phase; hpc/ holds the GPU node scripts
 results/             measured results by phase, with raw output
-tests/               72 unit tests, including the oracle isolation test
+tests/               220 unit tests, including the oracle isolation test
+tasks.split.json     which templates are train, held out and test; fixed before any run
 traces/              committed large-model responses, so reruns need no GPU
 models.yaml          every model the project calls, and how
 models.lock.json     the pinned model commits
