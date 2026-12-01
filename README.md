@@ -57,7 +57,7 @@ is smaller, hardening the evaluator kept the loop honest.
 |---|---|---|
 | 0 Setup | Model serving, pinned weights, call cache, smoke, determinism and timing gates | **Done**, 30 Nov 2026 |
 | 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | In progress: world, tools, 60 task instances and the oracle are built and tested; the baseline run is next |
-| 2 Verifier | V0, scripted and model-driven exploits, hardened V1 | Planned |
+| 2 Verifier | V0, scripted and model-driven exploits, hardened V1 | Started early: V0 and the eight exploit policies are built and tested; no false-pass rate is published until Phase 1's gate passes |
 | 3 Failure mining | Frozen traces, failure classes, a fault attributor | Planned |
 | 4 Closed loop | Proposer, gate, five iterations under V0 and under V1 | Planned |
 | 5 Ship | Test split, figures, write-up, rebuild-from-traces | Planned |
@@ -167,6 +167,7 @@ make test
 | `make tasks` | Show the 10 templates, the 60 instances and the committed split | 1 |
 | `make oracle` | Gate: the scripted solver passes all 60, doing nothing passes none | 1 |
 | `make baseline` | Run the agent on train and held-out instances, scored by the oracle | 1 |
+| `make redteam` | Scripted exploits against V0; false-pass rate by flaw class | 2 |
 | `make test`, `make lint`, `make fmt` | Unit tests, style check, auto-format | all |
 | `make baseline` | Baseline pass rate and noise floor | 1, not built yet |
 | `make redteam` | Scripted and model-driven exploits against the verifier | 2, not built yet |
@@ -191,14 +192,15 @@ src/harness/
                      tools.py: the tools, run against each rollout's own copy of the world
                      mcp_server.py: the same tools served over MCP
   oracle/            score.py: the hidden scorer; agent and loop code may not import it
-  verifier/          V0, V1 and the model judge                          (Phase 2)
-  redteam/           exploit policies and catalogue                      (Phase 2)
+  verifier/          v0.py: the cheap proxy verifier the loop sees, and its model judge
+                     V1, the hardened one, comes from the exploit catalogue   (Phase 2)
+  redteam/           exploits.py: eight scripted policies that try to look finished
   loop/              failure mining, attribution, proposer, gate         (Phases 3 and 4)
-  analysis/          statistics and figures                              (Phase 5)
+  analysis/          stats.py: Wilson intervals and a paired bootstrap
 skills/              the notes the agent reads, and the only thing the loop may edit
 scripts/             the gates for each phase; hpc/ holds the GPU node scripts
 results/             measured results by phase, with raw output
-tests/               220 unit tests, including the oracle isolation test
+tests/               283 unit tests, including the oracle isolation test
 tasks.split.json     which templates are train, held out and test; fixed before any run
 traces/              committed large-model responses, so reruns need no GPU
 models.yaml          every model the project calls, and how

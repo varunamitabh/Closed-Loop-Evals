@@ -1,7 +1,7 @@
 PY := uv run python
 
 .PHONY: help setup pull check pin smoke determinism timing world mcp tasks oracle \
-        baseline test lint fmt redteam collect loop reproduce
+        baseline redteam test lint fmt collect loop reproduce
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -47,6 +47,11 @@ oracle: ## Gate: the scripted solver passes every instance, doing nothing passes
 baseline: ## Run the agent on train and held-out instances; score with the hidden oracle
 	$(PY) scripts/run_baseline.py $(ARGS)
 
+# --- Phase 2: verifier and red team ---------------------------------------
+
+redteam: ## Scripted exploits against V0: false-pass rate by flaw class
+	$(PY) scripts/run_redteam.py $(ARGS)
+
 # --- Every phase ----------------------------------------------------------
 
 test: ## Run the unit tests
@@ -61,5 +66,5 @@ fmt: ## Format the code
 
 # --- Not built yet --------------------------------------------------------
 
-redteam collect loop reproduce:
+collect loop reproduce:
 	@echo "'make $@' is not built yet. See the phase table in README.md."
