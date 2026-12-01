@@ -16,13 +16,16 @@ Python and every cache go there; the repo can live anywhere.
 
 ## One-time setup (on a node with internet access)
 
-**1. Tell the scripts where `BIG` is.** From the repo root, copy the template and set the
-folder in it. The copy, `scripts/hpc/site.env`, is ignored by git, so your paths never reach
-the repo.
+**1. Tell the scripts where `BIG` is.** `scripts/hpc/site.env` is ignored by git, so your
+paths never reach the repo. That also means it does not arrive with a clone: every fresh
+checkout needs it once, or `env.sh` configures nothing and `uv` and vLLM both go missing.
 
 ```bash
-cp scripts/hpc/site.env.example scripts/hpc/site.env    # then edit BIG in it
+echo 'BIG=/your/large/storage' > scripts/hpc/site.env
 ```
+
+`scripts/hpc/site.env.example` is the same thing with a comment, if you would rather copy and
+edit. The file lives beside the repo, so it survives moving between nodes.
 
 **2. Load the environment in every new shell.** Add one line to `~/.bashrc`, using your
 repo's location:

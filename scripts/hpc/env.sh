@@ -9,17 +9,22 @@
 # Then add one line to ~/.bashrc, with your repo's location:
 #     source /path/to/repo/scripts/hpc/env.sh
 
-_harness_site="$(dirname "${BASH_SOURCE[0]:-$0}")/site.env"
+# site.env is gitignored, so it does not arrive with a clone: every checkout needs it once.
+_harness_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+_harness_site="$_harness_dir/site.env"
 if [ -z "${BIG:-}" ] && [ -f "$_harness_site" ]; then
   # shellcheck disable=SC1090
   . "$_harness_site"
 fi
-unset _harness_site
 
 if [ -z "${BIG:-}" ]; then
-  echo "env.sh: BIG is not set, so nothing was configured." >&2
-  echo "env.sh: set it in scripts/hpc/site.env (see site.env.example)." >&2
+  echo "env.sh: BIG is not set, so nothing was configured: no uv, no vLLM, no model cache." >&2
+  echo "env.sh: this file is gitignored, so a fresh checkout needs it once. Run:" >&2
+  echo "    echo 'BIG=/your/large/storage' > $_harness_site" >&2
+  echo "env.sh: then open a new shell, or run: source $_harness_dir/env.sh" >&2
+  unset _harness_dir _harness_site
 else
+  unset _harness_dir _harness_site
   export BIG
   if [ ! -d "$BIG" ]; then
     echo "env.sh: BIG is $BIG, which does not exist, so downloads and caches would fail." >&2
