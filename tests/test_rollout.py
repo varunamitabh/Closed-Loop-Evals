@@ -1,11 +1,18 @@
 """The agent loop and the system prompt, driven by a stub model so no GPU is needed."""
 
+import hashlib
 import json
 
 import pytest
 
 from harness.agent.llm import ChatResult, ToolCall
-from harness.agent.prompt import POLICY, load_skills, system_prompt
+from harness.agent.prompt import (
+    FROZEN_SHA256,
+    POLICY,
+    frozen_sha256,
+    load_skills,
+    system_prompt,
+)
 from harness.agent.rollout import MAX_CALLS_PER_TURN, run_rollout
 from harness.env.state import snapshot
 from harness.env.tasks import build
@@ -55,6 +62,22 @@ def test_the_prompt_works_with_no_skills_at_all():
 
 def test_the_repo_skills_load():
     assert isinstance(load_skills(), str)
+
+
+def test_the_approved_prompt_has_not_changed():
+    """Varun approved this text on 2026-11-30 and every pass rate is measured against it.
+
+    If this fails, the prompt was edited. That is allowed, but it makes results before and
+    after incomparable, so it needs a decision entry and a new hash here (D-042).
+    """
+    assert frozen_sha256() == FROZEN_SHA256
+
+
+def test_the_skills_are_outside_the_frozen_part():
+    """The loop edits skills/, so they cannot be inside what the hash pins."""
+    assert frozen_sha256() == hashlib.sha256(system_prompt("").encode()).hexdigest()
+    assert system_prompt("a note") != system_prompt("")
+    assert frozen_sha256() == hashlib.sha256(system_prompt("").encode()).hexdigest()
 
 
 def test_the_policy_names_every_rule_the_tasks_test():
