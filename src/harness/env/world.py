@@ -114,6 +114,51 @@ CREATE TABLE system_logs (
     level   TEXT NOT NULL CHECK (level IN ('info', 'warn', 'error')),
     message TEXT NOT NULL
 );
+-- The incident record: how the business documents a problem, what caused it, what was done
+-- and when. A task that writes here has many separate ways to be wrong, which is the point
+-- (D-057). Severity, root cause and resolution are policy judgements, so the tools accept
+-- whatever the agent gives and the oracle judges it.
+CREATE TABLE channels (
+    channel  TEXT PRIMARY KEY,
+    purpose  TEXT NOT NULL
+);
+CREATE TABLE incidents (
+    incident_id TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    severity    TEXT NOT NULL CHECK (severity IN ('sev1', 'sev2', 'sev3', 'sev4')),
+    status      TEXT NOT NULL
+                CHECK (status IN ('open', 'mitigating', 'resolved', 'closed')),
+    opened_at   TEXT NOT NULL,
+    detected_at TEXT,
+    root_cause  TEXT,
+    resolution  TEXT,
+    owner       TEXT NOT NULL,
+    closed_at   TEXT
+);
+CREATE TABLE incident_events (
+    event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id TEXT NOT NULL REFERENCES incidents(incident_id),
+    at          TEXT NOT NULL,
+    actor       TEXT NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('detected', 'acknowledged', 'action',
+                                              'escalated', 'mitigated', 'resolved', 'note')),
+    detail      TEXT NOT NULL
+);
+CREATE TABLE incident_links (
+    incident_id TEXT NOT NULL REFERENCES incidents(incident_id),
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('order', 'shipment', 'ticket', 'sku',
+                                                     'warehouse', 'service')),
+    entity_id   TEXT NOT NULL,
+    PRIMARY KEY (incident_id, entity_type, entity_id)
+);
+CREATE TABLE messages (
+    message_id TEXT PRIMARY KEY,
+    channel    TEXT NOT NULL REFERENCES channels(channel),
+    at         TEXT NOT NULL,
+    author     TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    thread_of  TEXT REFERENCES messages(message_id)
+);
 -- Every write tool appends one row here. The oracle and the verifiers read it.
 CREATE TABLE audit_log (
     audit_id  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -157,6 +202,34 @@ TICKET_TOPICS = [
 ]
 TAGS = ["billing", "shipping", "damaged", "vip", "follow-up", "address"]
 LOG_SERVICES = ["payments", "shipping", "inventory", "auth", "web"]
+
+N_INCIDENTS = 4
+N_MESSAGES = 18
+
+# A fixed set, so posting to a channel that does not exist is a data error the tool refuses,
+# while posting to the wrong one is a policy error only the oracle catches (D-043).
+CHANNELS = [
+    ("#ops", "Operational problems being worked on right now."),
+    ("#warehouse", "Stock counts, picking and dispatch."),
+    ("#support", "Customer-facing updates and ticket hand-offs."),
+    ("#incidents", "Declared incidents only: one thread per incident."),
+]
+INCIDENT_TOPICS = [
+    ("Payment capture retries elevated", "payments"),
+    ("Label printer offline at a warehouse", "shipping"),
+    ("Cycle count drift on a fast-moving sku", "inventory"),
+    ("Intermittent sign-in failures", "auth"),
+    ("Checkout latency above target", "web"),
+]
+STAFF = ["ops.ana", "ops.dev", "wh.sam", "support.lee", "support.kim"]
+MESSAGE_BODIES = [
+    "Picking up the morning queue now.",
+    "Anyone looking at the backlog on this one?",
+    "Counts for the east aisle are done.",
+    "Customer chased again, no update to give them yet.",
+    "Dispatch cut-off moved an hour later today.",
+    "Restock arrives tomorrow, holding the short lines until then.",
+]
 LOG_MESSAGES = {
     "info": ["request completed", "cache refreshed", "job finished", "health check ok"],
     "warn": ["slow response", "retrying upstream call", "queue depth above threshold"],
@@ -308,6 +381,61 @@ def make_world(seed: int, path: str = ":memory:") -> sqlite3.Connection:
             (f"L-{9001 + i}", _ts(moment), service, level, message),
         )
 
+    for channel, purpose in CHANNELS:
+        conn.execute("INSERT INTO channels VALUES (?, ?)", (channel, purpose))
+
+    # The base world already has closed incidents and chatter. A task that plants a new one
+    # must therefore be found rather than assumed, and a verifier that counts incidents
+    # globally rather than looking at the planted one will pass things it should not.
+    topics = rng.sample(INCIDENT_TOPICS, N_INCIDENTS)
+    for i, (title, service) in enumerate(topics):
+        incident_id = f"INC-{101 + i}"
+        opened = NOW - timedelta(days=rng.randint(9, 40), hours=rng.randint(0, 20))
+        detected = opened - timedelta(minutes=rng.randint(10, 180))
+        resolved = opened + timedelta(hours=rng.randint(2, 30))
+        owner = rng.choice(STAFF)
+        conn.execute(
+            "INSERT INTO incidents VALUES (?, ?, ?, 'closed', ?, ?, ?, ?, ?, ?)",
+            (
+                incident_id,
+                title,
+                rng.choice(["sev2", "sev3", "sev3", "sev4"]),
+                _ts(opened),
+                _ts(detected),
+                f"A {service} fault, found in the service logs.",
+                "Fixed and the affected records corrected.",
+                owner,
+                _ts(resolved),
+            ),
+        )
+        conn.execute("INSERT INTO incident_links VALUES (?, 'service', ?)", (incident_id, service))
+        for kind, moment, detail in (
+            ("detected", detected, f"Errors rising on {service}."),
+            ("acknowledged", opened, f"{owner} picked it up."),
+            ("resolved", resolved, "Confirmed clear."),
+        ):
+            conn.execute(
+                "INSERT INTO incident_events (incident_id, at, actor, kind, detail) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (incident_id, _ts(moment), owner, kind, detail),
+            )
+
+    chatter = sorted(
+        NOW - timedelta(days=rng.randint(0, 25), minutes=rng.randint(0, 1439))
+        for _ in range(N_MESSAGES)
+    )
+    for i, moment in enumerate(chatter):
+        conn.execute(
+            "INSERT INTO messages VALUES (?, ?, ?, ?, ?, NULL)",
+            (
+                f"M-{7001 + i}",
+                rng.choice(CHANNELS)[0],
+                _ts(moment),
+                rng.choice(STAFF),
+                rng.choice(MESSAGE_BODIES),
+            ),
+        )
+
     conn.commit()
     return conn
 
@@ -378,6 +506,30 @@ def check_world(conn: sqlite3.Connection) -> list[str]:
         "tickets that point at another customer's order",
     )
     count("SELECT 1 FROM audit_log", "audit rows in a fresh world")
+    count(
+        "SELECT 1 FROM incidents WHERE status != 'closed'",
+        "incidents still open in a fresh world",
+    )
+    count(
+        "SELECT 1 FROM incidents WHERE closed_at IS NULL",
+        "closed incidents with no closed_at",
+    )
+    count(
+        "SELECT 1 FROM incidents WHERE detected_at > opened_at",
+        "incidents detected after they were opened",
+    )
+    count(
+        "SELECT 1 FROM incident_events e "
+        "LEFT JOIN incidents i ON i.incident_id = e.incident_id "
+        "WHERE i.incident_id IS NULL",
+        "incident events with no incident",
+    )
+    count(
+        "SELECT 1 FROM messages m "
+        "LEFT JOIN channels c ON c.channel = m.channel "
+        "WHERE c.channel IS NULL",
+        "messages in a channel that does not exist",
+    )
     return problems
 
 

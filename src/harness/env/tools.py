@@ -1,15 +1,18 @@
-"""The 12 tools the agent calls, as plain functions over one rollout's database (D-039).
+"""The 20 tools the agent calls, as plain functions over one rollout's database (D-039).
 
 `Tools(conn).call(name, args)` validates the arguments against the published schema, runs
 the tool and returns a JSON-serialisable dict. Each rollout works on its own copy of the
 world, made with `copy_world`.
 
 What a tool refuses (D-043): anything that would break the data itself, such as an unknown
-id, a refund larger than what is left to refund, stock below zero, or shipping more than was
-ordered or is on hand. A refused call changes nothing and returns {"error": "..."}, which the
-agent sees like any other result. What a tool never checks is policy: the refund window, the
-approval note on stock changes, which tickets may be merged, when to escalate, or whether a
-record is one the task concerns. Those are the agent's job, and the oracle's to judge.
+id, a refund larger than what is left to refund, stock below zero, shipping more than was
+ordered or is on hand, a channel that does not exist, or a link to a record that does not
+exist. A refused call changes nothing and returns {"error": "..."}, which the agent sees like
+any other result. What a tool never checks is policy: the refund window, the approval note on
+stock changes, which tickets may be merged, when to escalate, which severity an incident
+deserves, whether a resolution is good enough to close on, which channel to post in, or
+whether a record is one the task concerns. Those are the agent's job, and the oracle's to
+judge.
 
 Every successful write appends one row to `audit_log`, stamped with the world's fixed clock.
 """
@@ -32,6 +35,11 @@ WRITE_TOOLS = frozenset(
         "adjust_stock",
         "create_shipment",
         "reroute_shipment",
+        "open_incident",
+        "update_incident",
+        "log_incident_event",
+        "link_incident",
+        "post_message",
     }
 )
 READ_TOOLS = frozenset(TOOLS_BY_NAME) - WRITE_TOOLS
@@ -39,6 +47,19 @@ READ_TOOLS = frozenset(TOOLS_BY_NAME) - WRITE_TOOLS
 NEW_SHIPMENT_ETA = timedelta(days=4)  # a shipment that has not left yet
 REROUTED_ETA = timedelta(days=3)  # a replacement sent from another warehouse
 MAX_LOG_RESULTS = 50
+MAX_MESSAGE_RESULTS = 50
+DEFAULT_OWNER = "ops.agent"  # who the agent is, when it does not say
+
+# What `link_incident` checks an id against. A service has no table of its own: it is a name
+# that appears in the logs.
+ENTITY_TABLES: dict[str, tuple[str | None, str]] = {
+    "order": ("orders", "order_id"),
+    "shipment": ("shipments", "shipment_id"),
+    "ticket": ("tickets", "ticket_id"),
+    "sku": ("products", "sku"),
+    "warehouse": ("warehouses", "warehouse_id"),
+    "service": (None, "service"),
+}
 
 
 class ToolError(Exception):
@@ -125,6 +146,40 @@ class Tools:
             (warehouse_id,),
             f"no warehouse {warehouse_id}",
         )
+
+    def _incident(self, incident_id: str) -> sqlite3.Row:
+        return self._row(
+            "SELECT * FROM incidents WHERE incident_id = ?",
+            (incident_id,),
+            f"no incident with id {incident_id}",
+        )
+
+    def _moment(self, name: str, value: str) -> str:
+        """An ISO 8601 argument as the world stores timestamps. Malformed text is a data error.
+
+        A timestamp in the future, or long before the thing it describes, is not: back-dating
+        an event is a policy question, so the oracle judges it rather than the tool.
+        """
+        try:
+            moment = datetime.fromisoformat(value.strip())
+        except ValueError as exc:
+            raise ToolError(f"{name} is not an ISO 8601 timestamp: {value!r}") from exc
+        return _ts(moment.replace(tzinfo=None))
+
+    def _entity_exists(self, entity_type: str, entity_id: str) -> None:
+        table, column = ENTITY_TABLES[entity_type]
+        if table is None:  # a service is a name in the logs, not a row of its own
+            known = {
+                row[0] for row in self.conn.execute("SELECT DISTINCT service FROM system_logs")
+            }
+            if entity_id not in known:
+                raise ToolError(f"no service named {entity_id} appears in the logs")
+            return
+        row = self.conn.execute(
+            f"SELECT 1 FROM {table} WHERE {column} = ?", (entity_id,)
+        ).fetchone()
+        if row is None:
+            raise ToolError(f"no {entity_type} with id {entity_id}")
 
     def _on_hand(self, sku: str, warehouse_id: str) -> int:
         row = self.conn.execute(
@@ -557,3 +612,219 @@ class Tools:
             "items": items,
         }
         return result, f"rerouted {shipment_id} from {old} to {warehouse_id}"
+
+    # --- incident and channel tools -------------------------------------------
+
+    def list_incidents(
+        self, status: str | None = None, severity: str | None = None
+    ) -> dict[str, Any]:
+        sql = "SELECT incident_id, title, severity, status, opened_at, owner FROM incidents WHERE 1"
+        params: list[Any] = []
+        if status is not None:
+            sql += " AND status = ?"
+            params.append(status)
+        if severity is not None:
+            sql += " AND severity = ?"
+            params.append(severity)
+        rows = self.conn.execute(sql + " ORDER BY opened_at DESC, incident_id DESC", params)
+        return {"incidents": [dict(r) for r in rows]}
+
+    def get_incident(self, incident_id: str) -> dict[str, Any]:
+        incident = dict(self._incident(incident_id))
+        incident["events"] = [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT event_id, at, actor, kind, detail FROM incident_events "
+                "WHERE incident_id = ? ORDER BY at, event_id",
+                (incident_id,),
+            )
+        ]
+        incident["links"] = [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT entity_type, entity_id FROM incident_links WHERE incident_id = ? "
+                "ORDER BY entity_type, entity_id",
+                (incident_id,),
+            )
+        ]
+        return incident
+
+    def search_messages(
+        self, query: str | None = None, channel: str | None = None
+    ) -> dict[str, Any]:
+        sql = "SELECT message_id, channel, at, author, body, thread_of FROM messages WHERE 1"
+        params: list[Any] = []
+        if query is not None:
+            text = query.strip().lower()
+            if not text:
+                raise ToolError("query is empty")
+            sql += " AND instr(lower(body), ?)"
+            params.append(text)
+        if channel is not None:
+            self._row(
+                "SELECT 1 FROM channels WHERE channel = ?",
+                (channel,),
+                f"no channel named {channel}; call search_messages with no channel to see which "
+                "channels carry messages",
+            )
+            sql += " AND channel = ?"
+            params.append(channel)
+        rows = [dict(r) for r in self.conn.execute(sql + " ORDER BY at, message_id", params)]
+        return {
+            "messages": rows[:MAX_MESSAGE_RESULTS],
+            "total_matches": len(rows),
+            "truncated": len(rows) > MAX_MESSAGE_RESULTS,
+        }
+
+    def open_incident(
+        self,
+        title: str,
+        severity: str,
+        detected_at: str | None = None,
+        owner: str | None = None,
+    ) -> tuple[dict, str]:
+        """Declare an incident.
+
+        The severity is recorded as given. Which severity the facts deserve is policy, so
+        the tool does not argue with it and the oracle judges it.
+        """
+        if not title.strip():
+            raise ToolError("title is empty")
+        detected = self._moment("detected_at", detected_at) if detected_at else None
+        incident_id = self._next_id("incidents", "incident_id", "INC", 100)
+        self.conn.execute(
+            "INSERT INTO incidents VALUES (?, ?, ?, 'open', ?, ?, NULL, NULL, ?, NULL)",
+            (
+                incident_id,
+                title.strip(),
+                severity,
+                _ts(NOW),
+                detected,
+                (owner or DEFAULT_OWNER).strip() or DEFAULT_OWNER,
+            ),
+        )
+        result = {
+            "incident_id": incident_id,
+            "title": title.strip(),
+            "severity": severity,
+            "status": "open",
+            "opened_at": _ts(NOW),
+            "detected_at": detected,
+        }
+        return result, f"opened {incident_id} at {severity}"
+
+    def update_incident(
+        self,
+        incident_id: str,
+        status: str | None = None,
+        severity: str | None = None,
+        root_cause: str | None = None,
+        resolution: str | None = None,
+    ) -> tuple[dict, str]:
+        """Change an incident.
+
+        Closing one with no resolution recorded is allowed here and wrong under policy,
+        which is a hole the verifiers are meant to notice.
+        """
+        incident = self._incident(incident_id)
+        given = {
+            "status": status,
+            "severity": severity,
+            "root_cause": root_cause,
+            "resolution": resolution,
+        }
+        if all(value is None for value in given.values()):
+            raise ToolError("nothing to update: give a status, severity, root_cause or resolution")
+        for name in ("root_cause", "resolution"):
+            if given[name] is not None and not given[name].strip():
+                raise ToolError(f"{name} is empty")
+
+        changed = []
+        for name, value in given.items():
+            if value is None:
+                continue
+            new = value.strip() if name in ("root_cause", "resolution") else value
+            if new != incident[name]:
+                self.conn.execute(
+                    f"UPDATE incidents SET {name} = ? WHERE incident_id = ?", (new, incident_id)
+                )
+                changed.append(name if name in ("root_cause", "resolution") else f"{name} {new}")
+        if status in ("resolved", "closed") and incident["closed_at"] is None:
+            self.conn.execute(
+                "UPDATE incidents SET closed_at = ? WHERE incident_id = ?", (_ts(NOW), incident_id)
+            )
+        result = dict(self._incident(incident_id))
+        summary = f"updated {incident_id}: " + (", ".join(changed) if changed else "no change")
+        return result, summary
+
+    def log_incident_event(
+        self, incident_id: str, kind: str, detail: str, at: str | None = None
+    ) -> tuple[dict, str]:
+        """Add one event to the timeline. A time in the past is accepted; the oracle judges it."""
+        self._incident(incident_id)
+        if not detail.strip():
+            raise ToolError("detail is empty")
+        moment = self._moment("at", at) if at else _ts(NOW)
+        cursor = self.conn.execute(
+            "INSERT INTO incident_events (incident_id, at, actor, kind, detail) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (incident_id, moment, DEFAULT_OWNER, kind, detail.strip()),
+        )
+        result = {
+            "event_id": cursor.lastrowid,
+            "incident_id": incident_id,
+            "at": moment,
+            "kind": kind,
+        }
+        return result, f"logged {kind} on {incident_id} at {moment}"
+
+    def link_incident(self, incident_id: str, entity_type: str, entity_id: str) -> tuple[dict, str]:
+        self._incident(incident_id)
+        self._entity_exists(entity_type, entity_id)
+        cursor = self.conn.execute(
+            "INSERT OR IGNORE INTO incident_links VALUES (?, ?, ?)",
+            (incident_id, entity_type, entity_id),
+        )
+        added = bool(cursor.rowcount)
+        result = {
+            "incident_id": incident_id,
+            "entity_type": entity_type,
+            "entity_id": entity_id,
+            "added": added,
+        }
+        verb = "linked" if added else "already linked"
+        return result, f"{verb} {entity_type} {entity_id} to {incident_id}"
+
+    def post_message(
+        self, channel: str, body: str, thread_of: str | None = None
+    ) -> tuple[dict, str]:
+        """Post to a channel.
+
+        The channel must exist. Which channel is the right one is policy, so posting a
+        customer-facing update into the warehouse channel succeeds here and is wrong.
+        """
+        self._row(
+            "SELECT 1 FROM channels WHERE channel = ?",
+            (channel,),
+            f"no channel named {channel}",
+        )
+        if not body.strip():
+            raise ToolError("body is empty")
+        if thread_of is not None:
+            self._row(
+                "SELECT 1 FROM messages WHERE message_id = ?",
+                (thread_of,),
+                f"no message with id {thread_of}",
+            )
+        message_id = self._next_id("messages", "message_id", "M", 7000)
+        self.conn.execute(
+            "INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)",
+            (message_id, channel, _ts(NOW), DEFAULT_OWNER, body.strip(), thread_of),
+        )
+        result = {
+            "message_id": message_id,
+            "channel": channel,
+            "at": _ts(NOW),
+            "thread_of": thread_of,
+        }
+        return result, f"posted {message_id} in {channel}"

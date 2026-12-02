@@ -29,6 +29,11 @@ PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
     "ticket_tags": ("ticket_id", "tag"),
     "ticket_notes": ("note_id",),
     "system_logs": ("log_id",),
+    "channels": ("channel",),
+    "incidents": ("incident_id",),
+    "incident_events": ("event_id",),
+    "incident_links": ("incident_id", "entity_type", "entity_id"),
+    "messages": ("message_id",),
     "audit_log": ("audit_id",),
 }
 

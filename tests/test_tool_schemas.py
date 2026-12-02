@@ -4,8 +4,8 @@ from harness.agent.smoke_cases import CASES
 from harness.env.tool_schemas import TOOL_SCHEMAS, TOOLS_BY_NAME, validate_call
 
 
-def test_there_are_twelve_uniquely_named_tools():
-    assert len(TOOL_SCHEMAS) == len(TOOLS_BY_NAME) == 12
+def test_there_are_twenty_uniquely_named_tools():
+    assert len(TOOL_SCHEMAS) == len(TOOLS_BY_NAME) == 20
 
 
 def test_every_required_argument_is_declared():

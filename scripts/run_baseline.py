@@ -135,9 +135,10 @@ def main() -> int:
         verdict = f"noise floor across {args.passes} passes: {spread:.1%}"
     # The band is a property of the whole baseline, so a run over one template or one split
     # cannot pass or fail it: templates differ widely in difficulty by design (D-014).
-    full_run = not args.template and set(
-        part.strip() for part in args.splits.split(",")
-    ) == {"train", "held_out"}
+    full_run = not args.template and set(part.strip() for part in args.splits.split(",")) == {
+        "train",
+        "held_out",
+    }
     if not full_run:
         gate = (
             "partial run, so the 20% to 70% band is not judged: it needs all of train and "

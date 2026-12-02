@@ -71,6 +71,9 @@ def test_read_tools_never_write(tools, world):
         "list_tickets": {},
         "get_inventory": {"sku": "SKU-0001"},
         "search_logs": {},
+        "list_incidents": {},
+        "get_incident": {"incident_id": "INC-101"},
+        "search_messages": {},
     }
     assert set(calls) == READ_TOOLS
     for name, args in calls.items():
