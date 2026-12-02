@@ -99,17 +99,26 @@ class Rule:
     `where` matches values in the changed row, which is how an insert with a generated id is
     named: a refund on one order is `Rule("payments", where={"order_id": "O-1017"})`.
     `columns` limits an update to those columns.
+
+    `excluding` is the opposite of `where`: the row's value for that column must not be any
+    of the listed ones. It exists for rows whose id the agent generates at run time, where a
+    rule can only be written as "any incident except the ones that were already there"
+    (D-057). Editing an unrelated incident is then collateral damage, as it should be,
+    rather than something the goal has to remember to check.
     """
 
     table: str
     kinds: tuple[str, ...] = ("insert", "update", "delete")
     where: dict[str, Any] = field(default_factory=dict)
     columns: tuple[str, ...] | None = None
+    excluding: dict[str, tuple[Any, ...]] = field(default_factory=dict)
 
     def allows(self, change: Change) -> bool:
         if change.table != self.table or change.kind not in self.kinds:
             return False
         if any(change.row.get(name) != value for name, value in self.where.items()):
+            return False
+        if any(change.row.get(name) in values for name, values in self.excluding.items()):
             return False
         if self.columns is not None and change.kind == "update":
             return set(change.columns) <= set(self.columns)
