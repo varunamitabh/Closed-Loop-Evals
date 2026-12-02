@@ -43,7 +43,9 @@ def test_adjust_stock_accepts_a_call_without_an_approval_note():
 
 
 def test_smoke_cases_are_twenty_and_name_real_tools_with_valid_arguments():
-    assert len(CASES) == 20
+    assert len(CASES) == 30
+    # Every tool is exercised at least once, or a tool could be broken and smoke would pass.
+    assert {tool for _request, tool, _expected in CASES} == set(TOOLS_BY_NAME)
     for _request, tool, expected in CASES:
         assert tool in TOOLS_BY_NAME
         properties = TOOLS_BY_NAME[tool]["parameters"]["properties"]

@@ -43,7 +43,7 @@ Python start-up, 81 seconds loading weights, 65 seconds compiling, and the rest 
 
 #### Tool calls
 
-The smoke test sends 20 one-line requests, each needing one of the environment's tools. It
+The smoke test sent 20 one-line requests, each needing one of the environment's tools. It
 ran against the 12 tools the world had at the time; the incident layer took that to 20
 (D-057), and the gate has not been rerun since:
 refund a double charge, merge two duplicate tickets, and so on. Every call came back

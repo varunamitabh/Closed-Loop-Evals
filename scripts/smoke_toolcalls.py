@@ -1,7 +1,8 @@
 """`make smoke`: can the agent model emit valid tool calls? (roadmap step 0.4)
 
-Sends 20 hand-written requests with the real 12 tool schemas. The gate is 18 schema-valid
-calls. A model that misses it is replaced before any other work depends on it.
+Sends 30 hand-written requests with the real 20 tool schemas. The gate is 27 schema-valid
+calls, the same 90% as the original 18 of 20. A model that misses it is replaced before any
+other work depends on it.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from harness.agent.smoke_cases import CASES, SYSTEM
 from harness.config import RUNS_DIR, load_models
 from harness.env.tool_schemas import TOOL_SCHEMAS, validate_call
 
-GATE = 18
+GATE = 27
 
 
 def main() -> int:

@@ -97,7 +97,7 @@ Then the Phase 0 checks:
 
 ```bash
 make check ROLES=agent   # the server answers and serves the pinned model
-make smoke               # 20 tool-call prompts; passes at 18 valid
+make smoke               # 30 tool-call prompts; passes at 27 valid
 make determinism         # identical replies alone and in parallel
 make timing              # rollouts 16 at a time; projected time per phase
 make pin                 # record the model's commit, once smoke and determinism pass

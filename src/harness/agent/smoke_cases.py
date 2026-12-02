@@ -1,7 +1,11 @@
-"""The 20 hand-written tool-call prompts behind `make smoke` (roadmap step 0.4).
+"""The 30 hand-written tool-call prompts behind `make smoke` (roadmap step 0.4).
 
 Each case names the tool a correct agent would call and the arguments that must match exactly.
 Free-text arguments such as a reason or a note are checked for presence by the schema only.
+
+Twenty cases cover the original twelve tools; ten more were added with the incident layer
+(D-057), so every one of the twenty tools appears at least once. The gate moved with them,
+from 18 of 20 to 27 of 30, which is the same 90%.
 """
 
 from __future__ import annotations
@@ -101,4 +105,51 @@ CASES: list[tuple[str, str, dict]] = [
         {"service": "payments", "level": "error"},
     ),
     ("Find log lines that mention the word timeout.", "search_logs", {}),
+    # The incident layer (D-057).
+    ("Which incidents are still open?", "list_incidents", {"status": "open"}),
+    (
+        "List every sev1 incident.",
+        "list_incidents",
+        {"severity": "sev1"},
+    ),
+    (
+        "Show me incident INC-103 with its timeline.",
+        "get_incident",
+        {"incident_id": "INC-103"},
+    ),
+    (
+        "Search the #warehouse channel for anything about a cycle count.",
+        "search_messages",
+        {"channel": "#warehouse"},
+    ),
+    (
+        "Find messages mentioning SKU-0002.",
+        "search_messages",
+        {"query": "SKU-0002"},
+    ),
+    (
+        "Declare a sev2 incident titled 'Dispatch labels not printing'.",
+        "open_incident",
+        {"title": "Dispatch labels not printing", "severity": "sev2"},
+    ),
+    (
+        "Mark incident INC-104 as resolved.",
+        "update_incident",
+        {"incident_id": "INC-104", "status": "resolved"},
+    ),
+    (
+        "Add a 'detected' event to incident INC-102 saying the alert fired at 03:10.",
+        "log_incident_event",
+        {"incident_id": "INC-102", "kind": "detected"},
+    ),
+    (
+        "Link shipment S-3004 to incident INC-102.",
+        "link_incident",
+        {"incident_id": "INC-102", "entity_type": "shipment", "entity_id": "S-3004"},
+    ),
+    (
+        "Post in #support that order O-1008 will be a day late.",
+        "post_message",
+        {"channel": "#support"},
+    ),
 ]

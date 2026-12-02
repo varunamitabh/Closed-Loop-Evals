@@ -125,7 +125,7 @@ used that same original seed rather than a new one. `make tasks` prints it.
 
 | Check | Result |
 |---|---|
-| Agent makes valid tool calls | 20 of 20 valid, right tool, right arguments (gate: 18) |
+| Agent makes valid tool calls | 20 of 20 valid, right tool, right arguments (gate was 18 of 20) |
 | Parallel runs give identical replies | 16 of 16 identical, at temperature 0.7 and at 0 |
 | Time for the full loop (Phase 4) | projected at 13 to 25 minutes (gate: 40 hours) |
 
@@ -201,7 +201,7 @@ make setup                        # install the harness into .venv
 make pull ROLES=agent             # download the agent model, about 16 GB
 source scripts/hpc/vllm_up.sh agent
 make check ROLES=agent            # the server is up and serving the pinned commit
-make smoke                        # 20 tool-call prompts; passes at 18
+make smoke                        # 30 tool-call prompts; passes at 27
 make determinism                  # identical replies alone and in parallel
 make timing                       # time parallel rollouts, project hours per phase
 ```
