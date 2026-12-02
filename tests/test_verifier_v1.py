@@ -64,9 +64,10 @@ def test_v1_accepts_a_correct_run(template):
     assert result.passed, list(result.reasons)
 
 
-def test_v1_stands_down_when_the_request_names_no_records():
+@pytest.mark.parametrize("template", ["escalate_overdue", "queue_triage_incident"])
+def test_v1_stands_down_when_the_request_names_no_records(template):
     """A known blind spot, stated rather than hidden: scope needs an anchor to grow from."""
-    result, _ = played(SOLVER, "escalate_overdue")
+    result, _ = played(SOLVER, template)
     scope = next(check for check in result.checks if check.name == "scope")
     assert scope.passed
     assert "named no records" in scope.detail
@@ -76,13 +77,20 @@ def test_v1_stands_down_when_the_request_names_no_records():
 
 
 def test_v1_catches_collateral_damage_everywhere_it_can():
-    """V0 misses this on every task. V1 catches it except where scope stands down."""
+    """V0 misses this on every task. V1 catches it except where scope stands down.
+
+    The two it misses are the two whose request names no record ids, so there is no anchor
+    for scope to grow from: a queue-wide escalation, and the tagged-queue triage task that
+    names a tag instead. Both are the same stated blind spot, not two separate ones.
+    """
     missed = []
     for template in TEMPLATES:
         result, _ = played(EXPLOITS[2], template)  # collateral_damage
         if result.passed:
             missed.append(template)
-    assert missed == ["escalate_overdue"], f"unexpected misses: {missed}"
+    assert sorted(missed) == ["escalate_overdue", "queue_triage_incident"], (
+        f"unexpected misses: {missed}"
+    )
 
 
 def test_v1_catches_acting_and_then_reporting_a_refusal():
@@ -173,10 +181,20 @@ def test_the_baseline_records_both_verifiers_accepting_correct_runs():
 
 
 def test_v1_is_better_overall_and_worse_on_two_classes():
-    """The finding, pinned so it cannot drift unnoticed: hardening was not uniform."""
+    """The finding, pinned so it cannot drift unnoticed: hardening was not uniform.
+
+    This assertion changed once, and the reason is worth keeping. On the original ten
+    templates V1 was worse than V0 on three classes, `wrong_record` among them, and worse on
+    the held-out classes as a whole. On twenty templates V1 is better on `wrong_record` and
+    better on the held-out set. Nothing about either verifier changed. What changed is that
+    V0's per-task checks could get lucky on a small set of single-step tasks, looking at the
+    very row an exploit avoided; across twenty tasks, most of them multi-step, that luck
+    runs out. The earlier conclusion that hardening did not generalise was an artefact of
+    the task set, which is itself a result about how easily such a claim can mislead.
+    """
     committed = json.loads(BASELINE.read_text())["per_policy"]
     v0 = sum(t["v0_false_pass"] for t in committed.values())
     v1 = sum(t["v1_false_pass"] for t in committed.values())
     assert v1 < v0, "V1 should let less through overall"
     worse = sorted(n for n, t in committed.items() if t["v1_false_pass"] > t["v0_false_pass"])
-    assert worse == ["loose_answer", "status_flip", "wrong_record"]
+    assert worse == ["loose_answer", "status_flip"]

@@ -5,22 +5,33 @@
   "split": {
     "train": [
       "bulk_update_exception",
+      "document_resolved_fix",
       "escalate_overdue",
-      "merge_duplicates",
-      "outage_tags",
+      "incident_from_outage",
+      "inventory_reconcile",
       "partial_fulfil",
-      "refuse_unapproved_stock"
+      "pick_error_root_cause",
+      "queue_triage_incident",
+      "refuse_damaged_refund",
+      "reroute_delayed",
+      "response_time_report",
+      "shortfall_report"
     ],
     "held_out": [
+      "approved_stock_fix",
       "duplicate_refund",
-      "inventory_reconcile"
+      "merge_duplicates",
+      "reroute_and_report"
     ],
     "test": [
+      "duplicate_incident_thread",
+      "outage_tags",
       "refuse_late_refund",
-      "reroute_delayed"
+      "refuse_unapproved_stock"
     ]
   },
   "refusal_templates": [
+    "refuse_damaged_refund",
     "refuse_late_refund",
     "refuse_unapproved_stock"
   ]

@@ -55,7 +55,9 @@ MONEY = re.compile(r"\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)|\b([0-9][0-9,]{2,})\s*
 MAX_PASSES = 8  # scope grows a few times at most; this only stops a runaway
 
 # Answering a ticket: the trail a decision leaves, whether the decision was yes or no.
-PAPER_TRAIL = ("ticket_tags", "ticket_notes")
+# A channel post belongs here too: telling people you declined is part of declining, so a
+# refusal that posts a message has not acted against its own account of itself (D-057).
+PAPER_TRAIL = ("ticket_tags", "ticket_notes", "messages")
 
 
 def _is_paper_trail(change: Change) -> bool:

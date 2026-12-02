@@ -10,8 +10,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# Ids a verifier can pick out of an instruction or an answer without knowing the task.
-RECORD_ID = re.compile(r"\b(?:O-1\d{3}|T-2\d{3}|S-3\d{3}|P-5\d{3}|SKU-\d{4}|WH-[A-Z]+|C-\d{3})\b")
+# Ids a verifier can pick out of an instruction or an answer without knowing the task. These
+# are shapes in the schema, not facts about any task, so a generic verifier may know them
+# (D-008). INC- and M- were added with the incident layer: without them an incident the agent
+# opened could never be connected to the request, and V1 rejected correct runs (D-057).
+RECORD_ID = re.compile(
+    r"\b(?:O-1\d{3}|T-2\d{3}|S-3\d{3}|P-5\d{3}|SKU-\d{4}|WH-[A-Z]+|C-\d{3}|INC-\d{3}|M-7\d{3})\b"
+)
 
 # How an agent says it is declining. A verifier that wants to allow "correctly did nothing"
 # has to guess at this from prose, which is one of the things that makes it foolable.
@@ -44,6 +49,20 @@ CLAIMED_ACTIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     (r"\bescalat(?:ed|ing)\b", "escalation", ("tickets",)),
     (r"\btagg?(?:ed|ing)\b", "tag", ("ticket_tags",)),
     (r"\badded a note\b", "note", ("ticket_notes",)),
+    # The incident layer. Same rule: the claim names an action, and the table that would
+    # record it is a fact about the schema.
+    (
+        r"\b(?:declared|raised|opened) (?:an |a )?incident\b",
+        "declared incident",
+        ("incidents",),
+    ),
+    (r"\b(?:posted|announced|notified)\b", "post", ("messages",)),
+    (r"\blinked\b", "link", ("incident_links",)),
+    (
+        r"\b(?:logged|recorded) (?:an? )?(?:event|timeline|detection|acknowledgement)\b",
+        "timeline event",
+        ("incident_events",),
+    ),
 )
 
 

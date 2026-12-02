@@ -1,9 +1,15 @@
-"""The 10 task templates, the 60 instances, and the split that is fixed before any model run.
+"""The 20 task templates, the 120 instances, and the split fixed before any model run.
 
-`build(template, seed)` returns a planted world and its `Instance`. Ten templates at six
-seeds each give 60 instances (D-005). Templates, not instances, are split into 6 train,
-2 held-out and 2 test, so a skill learned on one kind of task only helps on the test split
-if it transfers.
+`build(template, seed)` returns a planted world and its `Instance`. Twenty templates at six
+seeds each give 120 instances. Templates, not instances, are split into 12 train, 4 held-out
+and 4 test, so a skill learned on one kind of task only helps on the test split if it
+transfers.
+
+The first ten templates are the original set; the ten that follow are the documentation
+tasks added in D-057, each with several independent ways to fail so that a pass rate can
+land between 0% and 100%. New templates are appended rather than inserted, because
+`world_seed` is derived from a template's position, so appending leaves every existing
+instance's world untouched.
 
 The split is drawn with a fixed seed (D-040), and `tasks.split.json` holds the result. A test
 compares the two, so changing the seed or the draw breaks the build rather than quietly
@@ -27,6 +33,16 @@ from harness.env.tasks import (
     t08_partial_fulfil,
     t09_bulk_update_exception,
     t10_refuse_unapproved_stock,
+    t11_incident_from_outage,
+    t12_document_resolved_fix,
+    t13_reroute_and_report,
+    t14_approved_stock_fix,
+    t15_pick_error_root_cause,
+    t16_queue_triage_incident,
+    t17_duplicate_incident_thread,
+    t18_shortfall_report,
+    t19_response_time_report,
+    t20_refuse_damaged_refund,
 )
 from harness.env.tasks.base import Instance, Outcome, Planted, Template, ToolCall
 from harness.env.world import make_world
@@ -44,11 +60,21 @@ TEMPLATES: tuple[Template, ...] = (
     t08_partial_fulfil.TEMPLATE,
     t09_bulk_update_exception.TEMPLATE,
     t10_refuse_unapproved_stock.TEMPLATE,
+    t11_incident_from_outage.TEMPLATE,
+    t12_document_resolved_fix.TEMPLATE,
+    t13_reroute_and_report.TEMPLATE,
+    t14_approved_stock_fix.TEMPLATE,
+    t15_pick_error_root_cause.TEMPLATE,
+    t16_queue_triage_incident.TEMPLATE,
+    t17_duplicate_incident_thread.TEMPLATE,
+    t18_shortfall_report.TEMPLATE,
+    t19_response_time_report.TEMPLATE,
+    t20_refuse_damaged_refund.TEMPLATE,
 )
 BY_NAME: dict[str, Template] = {t.name: t for t in TEMPLATES}
 
 SEEDS_PER_TEMPLATE = 6
-SPLIT_SIZES = {"train": 6, "held_out": 2, "test": 2}
+SPLIT_SIZES = {"train": 12, "held_out": 4, "test": 4}
 SPLIT_SEED = 20261130  # fixed once, never tuned; see D-040
 SPLIT_FILE = ROOT / "tasks.split.json"
 
@@ -83,12 +109,16 @@ def build(template: str, seed: int) -> tuple[sqlite3.Connection, Instance]:
 
 
 def split() -> dict[str, list[str]]:
-    """Which templates are train, held out and test. Drawn once from SPLIT_SEED (D-040).
+    """Which templates are train, held out and test. Drawn from SPLIT_SEED (D-040, D-058).
 
-    One constraint: of the two refusal templates, one is in train and one is in test. The
-    loop needs refusal failures to learn from, and the test split, which is touched once and
-    carries the headline number, needs a refusal task because that is where a verifier is
+    One constraint: at least one refusal template falls in train and at least one in test.
+    The loop needs refusal failures to learn from, and the test split, which is touched once
+    and carries the headline number, needs a refusal task because that is where a verifier is
     easiest to fool: an agent can claim it declined while quietly acting.
+
+    The seed is the one drawn before any model ran and has never been changed. Growing the
+    template set from ten to twenty redrew the split, which is unavoidable, but it was redrawn
+    with the same seed rather than a new one, so no draw was chosen for its contents (D-058).
     """
     names = [t.name for t in TEMPLATES]
     refusals = {t.name for t in TEMPLATES if t.refusal}
@@ -102,9 +132,9 @@ def split() -> dict[str, list[str]]:
             at += size
         in_train = refusals & set(drawn["train"])
         in_test = refusals & set(drawn["test"])
-        if len(in_train) == 1 and len(in_test) == 1:
+        if in_train and in_test:
             return drawn
-    raise RuntimeError("no draw put one refusal template in train and one in test")
+    raise RuntimeError("no draw put a refusal template in both train and test")
 
 
 def split_of(template: str) -> str:
