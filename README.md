@@ -130,7 +130,9 @@ a B200 once the timing numbers ruled the laptop out.
 ## Running it
 
 You need one NVIDIA GPU with room for the models: about 50 GB for the agent alone, and about
-150 GB once the large model joins in Phase 2. You also need [uv](https://docs.astral.sh/uv/).
+150 GB once the large model joins in Phase 2. The machine also needs host memory to load the
+weights through, 64 GB for the agent and about 96 GB from Phase 2 on. You also need
+[uv](https://docs.astral.sh/uv/).
 Both models download free from Hugging Face, and no API key is needed. Full setup, including
 installing vLLM, is in [docs/hpc.md](docs/hpc.md).
 

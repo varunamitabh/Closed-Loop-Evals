@@ -133,7 +133,17 @@ def main() -> int:
             + f"  (spread {spread:.1%}, stdev {statistics.pstdev(rates):.1%})"
         )
         verdict = f"noise floor across {args.passes} passes: {spread:.1%}"
-    if 0.20 <= everything.rate <= 0.70:
+    # The band is a property of the whole baseline, so a run over one template or one split
+    # cannot pass or fail it: templates differ widely in difficulty by design (D-014).
+    full_run = not args.template and set(
+        part.strip() for part in args.splits.split(",")
+    ) == {"train", "held_out"}
+    if not full_run:
+        gate = (
+            "partial run, so the 20% to 70% band is not judged: it needs all of train and "
+            "held out (step 1.7). Run `make baseline` with no --template or --splits."
+        )
+    elif 0.20 <= everything.rate <= 0.70:
         gate = "the baseline is inside the 20% to 70% band (D-014, step 1.7)"
     else:
         gate = (
@@ -152,6 +162,7 @@ def main() -> int:
         "rollouts_per_instance": args.rollouts,
         "passes": args.passes,
         "oracle_pass_rate": everything.rate,
+        "judges_the_band": full_run,
         "per_template": {name: v.rate for name, v in sorted(by_template.items())},
         "per_pass": {str(p): by_pass[p].rate for p in sorted(by_pass)},
         "pass_all_rollouts": all_or_nothing,

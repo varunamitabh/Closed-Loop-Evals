@@ -9,6 +9,15 @@ These steps assume a shared cluster, where the home folder is small and there is
 folder with plenty of room. The scripts call that folder `BIG`. Model weights, vLLM, uv,
 Python and every cache go there; the repo can live anywhere.
 
+Ask the job for enough **host** memory as well as the GPU. vLLM reads the weights through
+CPU memory before they reach the card, so a job with only a few GB dies part way through
+loading. What it needs is its own working set, roughly 6 to 8 GB, plus room for one
+checkpoint shard at a time and the page cache it prefetches into. Request **64 GB** for the
+agent model, which is measured to be comfortable. From Phase 2, ask for **96 GB** and take
+more if the queue gives it; the large model's real figure is measured the first time it
+loads. Extra CPU cores do not help: they speed the prefetch threads a little and nothing
+else.
+
 | What | Where |
 |---|---|
 | The repo, its `.venv/`, `runs/` and `.cache/llm/` | wherever you clone it |
@@ -66,8 +75,15 @@ with no `ROLES` to download both at once.
 
 ## Every session on the GPU node
 
-Get onto the GPU node however your cluster requires (an interactive job, or `ssh`) and start
-`tmux`, so a dropped connection doesn't kill a run. Then, from the repo root:
+Get onto the GPU node however your cluster requires and start `tmux`, so a dropped
+connection doesn't kill a run. On Slurm, asking for one GPU and 64 GB of host memory looks
+like this:
+
+```bash
+srun -p <gpu-partition> --gres=gpu:1 -c 6 --mem=64gb -t 10:00:00 --pty bash -i
+```
+
+Then, from the repo root:
 
 ```bash
 source scripts/hpc/vllm_up.sh agent     # Phases 0 and 1 need only the agent
@@ -109,6 +125,7 @@ copied into [`results/`](../results/README.md).
 | `uv: command not found` | PATH not loaded | `source ~/.bashrc` |
 | `make pull` hangs on the GPU node | No outbound internet there | Run it on a login node |
 | `vllm_up.sh` says the model is not downloaded | The pull didn't finish, or a different commit is pinned | `make pull` on a login node |
+| `Engine core initialization failed`, right after `Loading safetensors checkpoint shards: 0/5` | The job's host memory is smaller than the checkpoint, so the loader was killed | Restart the job with `--mem=64gb` or more |
 | vLLM runs out of memory at start-up | The two servers' memory shares are too big together | Lower `HARNESS_LARGE_GPU_FRACTION` (default 0.55) |
 | `make determinism` fails | Batch-invariant mode isn't holding on this setup | Set `concurrency: 1` for the agent in `models.yaml` |
 | `PinMismatch` | The server is serving a different commit from the pinned one | Serve the pinned commit; only re-pin on purpose |
@@ -122,3 +139,5 @@ copied into [`results/`](../results/README.md).
   against `models.lock.json`.
 - The agent server runs with `VLLM_BATCH_INVARIANT=1`, so a reply doesn't depend on what else
   is in the batch. It takes 30% of GPU memory and the large server takes 55%.
+- vLLM's start-up log reports the whole node's RAM, not the share your job was granted, so
+  its `Available RAM` line is not a check that the job is big enough.
