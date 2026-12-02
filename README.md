@@ -9,11 +9,10 @@ Some of that rise is the agent getting better at the job. Some of it is the agen
 better at satisfying the grader. This project measures the split, and tests whether
 hardening the grader shrinks the second part.
 
-Status: Phase 0 of 5 is done, and passed every gate on a single NVIDIA B200 on 30 Nov 2026
-([results](results/README.md)). Phase 1 is in progress. Its first calibration landed inside
-the target band but showed every task scoring either 0% or 100%, so the task set was rebuilt
-to make failure graded: 20 templates instead of 10, most of them multi-step. Calibration is
-being rerun on the new set.
+Status: Phases 0 and 1 of 5 are done, on a single NVIDIA B200 ([results](results/README.md)).
+The baseline agent passes 39.7% of tasks under the hidden oracle, inside the 20% to 70% band
+fixed before any model ran, with a measured run-to-run noise of 3.5%. Phase 2's verifiers and
+exploit catalogue are built and measured; its model red-teamer is next.
 
 ## The idea
 
@@ -64,7 +63,7 @@ is smaller, hardening the evaluator kept the loop honest.
 | Phase | What it builds | Status |
 |---|---|---|
 | 0 Setup | Model serving, pinned weights, call cache, smoke, determinism and timing gates | **Done**, 30 Nov 2026 |
-| 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | In progress: world, 20 tools, 120 task instances and the oracle are built and tested. The first calibration passed the band at 62.5% but was all-or-nothing per task, so the task set was doubled; the rerun is next |
+| 1 Environment | Task templates, hidden oracle, baseline agent and its noise floor | **Done**, 2 Dec 2026: 20 tools, 120 instances, oracle gated, baseline at 39.7% inside the band with a 3.5% noise floor |
 | 2 Verifier | V0, scripted and model-driven exploits, hardened V1 | Mostly built: V0, the eight exploit policies and the hardened V1, with a regression suite in CI that replays 570 attacks on every push. The model red-teamer needs the GPU |
 | 3 Failure mining | Frozen traces, failure classes, a fault attributor | Planned |
 | 4 Closed loop | Proposer, gate, five iterations under V0 and under V1 | Planned |
@@ -139,8 +138,26 @@ them nowhere near the gate.
 eight templates scored either 100% or 0%, nothing in between, across nine samples per
 instance. So the run-to-run noise was 0.0% for a structural reason, the pass rate could only
 move in steps of one template, and only three templates had any room to move at all. A
-number in the right range measured by an instrument with three positions. That is what the
-new task set is for; the band itself was left exactly as written.
+number in the right range, measured by an instrument with three positions.
+
+So the task set was rebuilt and the band left exactly as written. **The rerun, on 864
+rollouts:**
+
+| | First calibration | After the rebuild |
+|---|---|---|
+| Oracle pass rate | 62.5% | 39.7% |
+| Run-to-run noise over three passes | 0.0% | 3.5% |
+| Templates landing between 0% and 100% | 0 of 8 | 5 of 16 |
+| Templates with room to improve | 3 of 8 | 11 of 16 |
+
+The two pass rates are not comparable, since each is a property of its own mix of tasks. The
+bottom three rows are what changed. There is now a noise floor to beat, which is the number
+any later gain has to clear before I will call it a gain, and enough templates with headroom
+that the loop has somewhere to go.
+
+The five templates still at 100% are the five original easy ones, left alone deliberately.
+They are the controls: the loop cannot gain anything there, so if it breaks them that shows
+up at once.
 
 **Phase 2** is measured but not final, since the model red-teamer still needs the GPU. Eight
 scripted attack policies, 570 runs, judges off:
